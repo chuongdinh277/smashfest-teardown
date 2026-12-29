@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Màu và đồ họa · Smash Fest! bóc tách</title>
+<meta name="description" content="Color space, URP, ánh sáng, camera và hậu kỳ của Smash Fest!.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fffaf0,#0c1c2b);--ink:light-dark(#1b2633,#eef3f8);--mute:light-dark(#5d6b7a,#9db0c3);
+--sea:light-dark(#1683d8,#5cb8ff);--sand:light-dark(#f6e6bf,#1b3247);--card:light-dark(#ffffff,#13283b);--line:light-dark(#ecdcb8,#22405a);
+--code:light-dark(#f3ead2,#0f2335);--gold:#f3b51c}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,h4{font-family:"Baloo 2",Nunito,sans-serif;line-height:1.1;margin:1.4em 0 .4em}
+h1{font-size:clamp(32px,5vw,52px);font-weight:800;margin-top:0}
+h2{font-size:clamp(25px,3.2vw,34px);font-weight:800;border-top:1px solid var(--line);padding-top:.7em}
+h3{font-size:21px;font-weight:600}
+h4{font-size:17px;font-weight:600}
+p,li{max-width:78ch}
+a{color:var(--sea)}
+nav.top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);display:flex;gap:6px;align-items:center;overflow-x:auto;padding:8px max(4vw,14px)}
+nav.top .brand{font:800 18px "Baloo 2",sans-serif;margin-right:10px;flex:none;color:var(--ink);text-decoration:none}
+nav.top a.l{flex:none;text-decoration:none;color:var(--ink);padding:7px 12px;border-radius:999px;font-weight:700;font-size:14px}
+nav.top a.l:hover,nav.top a.l:focus-visible{background:var(--sand)}
+nav.top a.l[aria-current=page]{background:var(--sea);color:#fff}
+.wrap{max-width:1180px;margin:0 auto;padding:28px max(4vw,14px) 60px;display:grid;grid-template-columns:minmax(0,1fr);gap:28px}
+@media(min-width:1000px){.wrap.toc{grid-template-columns:230px minmax(0,1fr)}}
+aside.toc{position:sticky;top:64px;align-self:start;font-size:14px;max-height:calc(100vh - 80px);overflow:auto}
+aside.toc a{display:block;text-decoration:none;color:var(--mute);padding:4px 0}
+aside.toc a:hover{color:var(--sea)}
+aside.toc b{display:block;margin-bottom:6px}
+@media(max-width:999px){aside.toc{display:none}}
+table{border-collapse:collapse;width:100%;margin:12px 0 18px;font-size:14.5px;display:block;overflow-x:auto}
+th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+th{background:var(--sand);font-weight:800}
+tr:nth-child(even) td{background:color-mix(in srgb,var(--sand) 35%,transparent)}
+code{background:var(--code);padding:1px 6px;border-radius:6px;font-size:.92em}
+pre{background:var(--code);padding:12px 14px;border-radius:10px;overflow-x:auto}
+pre code{background:none;padding:0}
+blockquote{margin:12px 0;padding:4px 16px;border-left:4px solid var(--gold);background:var(--sand);border-radius:0 10px 10px 0}
+hr{border:0;border-top:1px solid var(--line);margin:28px 0}
+.tag{font:800 11px/1 Nunito,sans-serif;padding:3px 7px;border-radius:999px;vertical-align:2px;color:#fff;white-space:nowrap}
+.tag.r{background:#1f8a4c}.tag.s{background:#c2790a}
+.hero{background:linear-gradient(135deg,#1683d8,#5cc2f5);color:#fff;border-radius:18px;padding:34px clamp(18px,4vw,44px);margin-bottom:6px}
+:root[data-x] .hero{}
+@media(prefers-color-scheme:dark){.hero{background:linear-gradient(135deg,#0f3a5e,#145c93)}}
+.hero p{font-size:18px;max-width:64ch;margin:.5em 0 0}
+.kf{display:flex;flex-wrap:wrap;gap:14px 38px;margin:20px 0 0}
+.kf div{font-size:14px;opacity:.95}
+.kf b{display:block;font:800 34px/1 "Baloo 2",sans-serif}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px;margin:18px 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;text-decoration:none;color:var(--ink);display:block}
+a.card:hover{border-color:var(--sea)}
+.card h3{margin:0 0 .3em;font-size:20px}
+.card p{margin:0;color:var(--mute);font-size:15px}
+.sw{display:inline-block;width:22px;height:22px;border-radius:6px;border:1px solid rgba(128,128,128,.5);vertical-align:middle;margin-right:2px}
+.swc{white-space:nowrap}
+.on{color:#1f8a4c;font-weight:800}.off{color:var(--mute)}
+details{margin:10px 0}
+summary{cursor:pointer;font-weight:800}
+.note{font-size:14px;color:var(--mute)}
+footer{border-top:1px solid var(--line);padding:22px max(4vw,14px);font-size:13.5px;color:var(--mute);text-align:center}
+footer p{margin:.3em auto;max-width:90ch}
+</style>
+</head>
+<body>
+<nav class="top"><a class="brand" href="index.html">Smash Fest! bóc tách</a><a class="l" href="index.html">Tổng quan</a><a class="l" href="gameplay.html">Cách chơi</a><a class="l" href="vat-ly.html">Vật lý và bắn</a><a class="l" href="vat-lieu.html">Vật liệu</a><a class="l" href="mau-sac.html" aria-current="page">Màu và đồ họa</a><a class="l" href="phan-tich.html">Phân tích thiết kế</a></nav>
+<div class="wrap">
+
+<main>
+<h1 id="mau-va-do-hoa-moi-thu-quyet-dinh-mau">Màu và đồ họa: mọi thứ quyết định màu</h1>
+<p>Đọc từ APK bản 547 ngày 29/12/2026. Nguồn: <code>level2</code> (scene chơi), <code>globalgamemanagers</code>, <code>sharedassets2</code> trong <code>com.flow.cannonball.apk</code>. Unity 2022.3.62f3, URP 14.</p>
+<table>
+<thead>
+<tr>
+<th>Mục</th>
+<th>Game gốc</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Color space</td>
+<td>Linear</td>
+</tr>
+<tr>
+<td>Android Graphics API</td>
+<td>GLES3 + Vulkan (shader platform 9, 18), GLES3 trước</td>
+</tr>
+<tr>
+<td>URP asset</td>
+<td>&quot;URP-Balanced&quot;: HDR tắt, MSAA 2x, render scale 1, bóng mềm, khoảng bóng 86, 1 cascade, chuyển sRGB nhanh tắt, SRP Batcher bật</td>
+</tr>
+<tr>
+<td>Quality</td>
+<td>1 mức &quot;Balanced&quot;</td>
+</tr>
+<tr>
+<td>Đèn hướng</td>
+<td>trắng, 1,2, 5224 K, bóng mềm 0,6, euler (24,9; 352,1; 21)</td>
+</tr>
+<tr>
+<td>Ambient</td>
+<td>probe từ skybox</td>
+</tr>
+<tr>
+<td>Phản chiếu môi trường</td>
+<td>1</td>
+</tr>
+<tr>
+<td>Hậu kỳ</td>
+<td>Volume có Bloom/Vignette/Tonemapping Neutral nhưng <strong>weight 0</strong>, camera tắt post → không có hậu kỳ</td>
+</tr>
+<tr>
+<td>Camera</td>
+<td>(0; 10,4; −30,67), chúc 12°, FOV 30</td>
+</tr>
+<tr>
+<td>Material khối</td>
+<td>Toony Colors Pro 2 Hybrid Shader 2 (61 cái)</td>
+</tr>
+<tr>
+<td>Vật lý / thời gian</td>
+<td>trọng lực −25, bước 0,01, 50/12 iteration</td>
+</tr>
+</tbody></table>
+<p>APK bị tối và gắt trên giả lập: cả nền sprite (không chịu ánh sáng) cũng sẫm, nên lỗi ở chuyển sRGB của cả khung hình, khớp lỗi quen thuộc của Vulkan trên giả lập. Editor ở cấu hình Mobile vẫn ra đúng màu.</p>
+
+</main>
+</div>
+<footer>
+<p>Trang nghiên cứu cá nhân, không liên kết với nhà phát triển Smash Fest!. Tên game và nhãn hiệu thuộc về chủ sở hữu.</p>
+<p>Trang này chỉ có chữ, con số và hình vẽ lại. Không chứa texture, mô hình, âm thanh hay màn chơi gốc.</p>
+</footer>
+</body>
+</html>

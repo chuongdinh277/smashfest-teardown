@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tổng quan · Smash Fest! bóc tách</title>
+<meta name="description" content="Bóc tách game Smash Fest!: luật chơi, vật lý, vật liệu, màu sắc và thiết kế 1000 màn.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fffaf0,#0c1c2b);--ink:light-dark(#1b2633,#eef3f8);--mute:light-dark(#5d6b7a,#9db0c3);
+--sea:light-dark(#1683d8,#5cb8ff);--sand:light-dark(#f6e6bf,#1b3247);--card:light-dark(#ffffff,#13283b);--line:light-dark(#ecdcb8,#22405a);
+--code:light-dark(#f3ead2,#0f2335);--gold:#f3b51c}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,h4{font-family:"Baloo 2",Nunito,sans-serif;line-height:1.1;margin:1.4em 0 .4em}
+h1{font-size:clamp(32px,5vw,52px);font-weight:800;margin-top:0}
+h2{font-size:clamp(25px,3.2vw,34px);font-weight:800;border-top:1px solid var(--line);padding-top:.7em}
+h3{font-size:21px;font-weight:600}
+h4{font-size:17px;font-weight:600}
+p,li{max-width:78ch}
+a{color:var(--sea)}
+nav.top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);display:flex;gap:6px;align-items:center;overflow-x:auto;padding:8px max(4vw,14px)}
+nav.top .brand{font:800 18px "Baloo 2",sans-serif;margin-right:10px;flex:none;color:var(--ink);text-decoration:none}
+nav.top a.l{flex:none;text-decoration:none;color:var(--ink);padding:7px 12px;border-radius:999px;font-weight:700;font-size:14px}
+nav.top a.l:hover,nav.top a.l:focus-visible{background:var(--sand)}
+nav.top a.l[aria-current=page]{background:var(--sea);color:#fff}
+.wrap{max-width:1180px;margin:0 auto;padding:28px max(4vw,14px) 60px;display:grid;grid-template-columns:minmax(0,1fr);gap:28px}
+@media(min-width:1000px){.wrap.toc{grid-template-columns:230px minmax(0,1fr)}}
+aside.toc{position:sticky;top:64px;align-self:start;font-size:14px;max-height:calc(100vh - 80px);overflow:auto}
+aside.toc a{display:block;text-decoration:none;color:var(--mute);padding:4px 0}
+aside.toc a:hover{color:var(--sea)}
+aside.toc b{display:block;margin-bottom:6px}
+@media(max-width:999px){aside.toc{display:none}}
+table{border-collapse:collapse;width:100%;margin:12px 0 18px;font-size:14.5px;display:block;overflow-x:auto}
+th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+th{background:var(--sand);font-weight:800}
+tr:nth-child(even) td{background:color-mix(in srgb,var(--sand) 35%,transparent)}
+code{background:var(--code);padding:1px 6px;border-radius:6px;font-size:.92em}
+pre{background:var(--code);padding:12px 14px;border-radius:10px;overflow-x:auto}
+pre code{background:none;padding:0}
+blockquote{margin:12px 0;padding:4px 16px;border-left:4px solid var(--gold);background:var(--sand);border-radius:0 10px 10px 0}
+hr{border:0;border-top:1px solid var(--line);margin:28px 0}
+.tag{font:800 11px/1 Nunito,sans-serif;padding:3px 7px;border-radius:999px;vertical-align:2px;color:#fff;white-space:nowrap}
+.tag.r{background:#1f8a4c}.tag.s{background:#c2790a}
+.hero{background:linear-gradient(135deg,#1683d8,#5cc2f5);color:#fff;border-radius:18px;padding:34px clamp(18px,4vw,44px);margin-bottom:6px}
+:root[data-x] .hero{}
+@media(prefers-color-scheme:dark){.hero{background:linear-gradient(135deg,#0f3a5e,#145c93)}}
+.hero p{font-size:18px;max-width:64ch;margin:.5em 0 0}
+.kf{display:flex;flex-wrap:wrap;gap:14px 38px;margin:20px 0 0}
+.kf div{font-size:14px;opacity:.95}
+.kf b{display:block;font:800 34px/1 "Baloo 2",sans-serif}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px;margin:18px 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;text-decoration:none;color:var(--ink);display:block}
+a.card:hover{border-color:var(--sea)}
+.card h3{margin:0 0 .3em;font-size:20px}
+.card p{margin:0;color:var(--mute);font-size:15px}
+.sw{display:inline-block;width:22px;height:22px;border-radius:6px;border:1px solid rgba(128,128,128,.5);vertical-align:middle;margin-right:2px}
+.swc{white-space:nowrap}
+.on{color:#1f8a4c;font-weight:800}.off{color:var(--mute)}
+details{margin:10px 0}
+summary{cursor:pointer;font-weight:800}
+.note{font-size:14px;color:var(--mute)}
+footer{border-top:1px solid var(--line);padding:22px max(4vw,14px);font-size:13.5px;color:var(--mute);text-align:center}
+footer p{margin:.3em auto;max-width:90ch}
+</style>
+</head>
+<body>
+<nav class="top"><a class="brand" href="index.html">Smash Fest! bóc tách</a><a class="l" href="index.html" aria-current="page">Tổng quan</a><a class="l" href="gameplay.html">Cách chơi</a><a class="l" href="vat-ly.html">Vật lý và bắn</a><a class="l" href="vat-lieu.html">Vật liệu</a><a class="l" href="mau-sac.html">Màu và đồ họa</a><a class="l" href="phan-tich.html">Phân tích thiết kế</a></nav>
+<div class="wrap">
+
+<main>
+
+<div class="hero">
+<h1>Smash Fest!, bóc tách từng lớp</h1>
+<p>Game mobile bắn pháo hất khối rơi khỏi bàn (com.flow.cannonball, bản 547, Unity 2022.3 URP). Trang này gom lại những gì đọc được từ file cài đặt: luật chơi, vật lý, vật liệu, màu sắc và thiết kế 1000 màn.</p>
+<div class="kf">
+<div><b>1000</b>màn phân tích</div>
+<div><b>105</b>material đọc được</div>
+<div><b>−25</b>trọng lực</div>
+<div><b>50 / 12</b>vòng giải vật lý</div>
+<div><b>180 → 90</b>tốc độ bi</div>
+</div>
+</div>
+
+<div class="cards">
+<a class="card" href="gameplay.html"><h3>Cách chơi</h3><p>Vòng chơi, điều khiển, viên bi, từng loại khối và bảng khối lượng, bàn xoay và trượt, luật thắng thua.</p></a>
+<a class="card" href="vat-ly.html"><h3>Vật lý và bắn</h3><p>Vì sao tháp xếp tự do vẫn đứng vững: solver, warm-up, collider nhỏ hơn ô lưới. Quy luật ngắm và va chạm của bi.</p></a>
+<a class="card" href="vat-lieu.html"><h3>Vật liệu</h3><p>Shader Toony Colors Pro, ramp, matcap, mask, màu bóng. Bảng thông số từng material, có ô màu.</p></a>
+<a class="card" href="mau-sac.html"><h3>Màu và đồ họa</h3><p>Color space, URP, đèn, ambient, camera, vì sao game không có hậu kỳ.</p></a>
+<a class="card" href="phan-tich.html"><h3>Phân tích thiết kế</h3><p>Nhịp độ khó 10 màn, thống kê 1000 level, hình chính diện vẽ lại, meta và kiếm tiền.</p></a>
+</div>
+
+<h2 id="tom-tat">Tóm tắt trong 8 dòng</h2>
+<ul>
+<li>Không có điểm số. Thắng khi hết khối trên bàn, thua khi hết lượt bắn (18 đến 37 lượt).</li>
+<li>Khối là vật rời, không keo, không mối nối, không đóng băng. Tháp vững nhờ cài đặt vật lý toàn cục và collider hẹp hơn ô lưới vài mm.</li>
+<li>Trọng lực −25, bước 0,01 s, solver 50 vòng vị trí và 12 vòng vận tốc.</li>
+<li>Hai giây đầu mỗi màn solver chạy kỹ hơn (tới 200/50) để các khối lún vài mm rồi yên.</li>
+<li>Bi bay 180, ép về 90 ngay trước lần va đầu, rồi đẩy cả cụm khối chạm nhau với xung 3 chia khoảng cách.</li>
+<li>Chỉ hũ mứt vỡ (va trên 18). Lon, hộp, đá, băng không vỡ, chỉ biến mất khi chạm đất.</li>
+<li>Mọi khối rắn dùng cùng một shader toon: ramp cắt cứng, bóng nhuộm màu, matcap có mask.</li>
+<li>Game không có hậu kỳ: Bloom, Vignette có khai báo nhưng weight bằng 0.</li>
+</ul>
+
+<h2 id="cach-doc">Cách đọc các trang</h2>
+<p>Hai nhãn đánh dấu độ chắc chắn: <span class="tag r">đọc</span> là đọc thẳng từ lệnh máy hoặc dữ liệu, <span class="tag s">suy</span> là suy ra từ tên hàm và luồng gọi.</p>
+<p>Cách làm: đọc <code>global-metadata</code> và <code>libil2cpp.so</code> để lấy tên lớp, hằng số và dịch ngược từng hàm; lấy material, prefab và scene từ file asset của Unity; đọc 1000 file màn gốc để thống kê.</p>
+
+</main>
+</div>
+<footer>
+<p>Trang nghiên cứu cá nhân, không liên kết với nhà phát triển Smash Fest!. Tên game và nhãn hiệu thuộc về chủ sở hữu.</p>
+<p>Trang này chỉ có chữ, con số và hình vẽ lại. Không chứa texture, mô hình, âm thanh hay màn chơi gốc.</p>
+</footer>
+</body>
+</html>

@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vật lý và bắn · Smash Fest! bóc tách</title>
+<meta name="description" content="Vì sao tháp khối đứng vững, warm-up solver, bàn xoay và bàn trượt, quy luật bắn của Smash Fest!.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fffaf0,#0c1c2b);--ink:light-dark(#1b2633,#eef3f8);--mute:light-dark(#5d6b7a,#9db0c3);
+--sea:light-dark(#1683d8,#5cb8ff);--sand:light-dark(#f6e6bf,#1b3247);--card:light-dark(#ffffff,#13283b);--line:light-dark(#ecdcb8,#22405a);
+--code:light-dark(#f3ead2,#0f2335);--gold:#f3b51c}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,h4{font-family:"Baloo 2",Nunito,sans-serif;line-height:1.1;margin:1.4em 0 .4em}
+h1{font-size:clamp(32px,5vw,52px);font-weight:800;margin-top:0}
+h2{font-size:clamp(25px,3.2vw,34px);font-weight:800;border-top:1px solid var(--line);padding-top:.7em}
+h3{font-size:21px;font-weight:600}
+h4{font-size:17px;font-weight:600}
+p,li{max-width:78ch}
+a{color:var(--sea)}
+nav.top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);display:flex;gap:6px;align-items:center;overflow-x:auto;padding:8px max(4vw,14px)}
+nav.top .brand{font:800 18px "Baloo 2",sans-serif;margin-right:10px;flex:none;color:var(--ink);text-decoration:none}
+nav.top a.l{flex:none;text-decoration:none;color:var(--ink);padding:7px 12px;border-radius:999px;font-weight:700;font-size:14px}
+nav.top a.l:hover,nav.top a.l:focus-visible{background:var(--sand)}
+nav.top a.l[aria-current=page]{background:var(--sea);color:#fff}
+.wrap{max-width:1180px;margin:0 auto;padding:28px max(4vw,14px) 60px;display:grid;grid-template-columns:minmax(0,1fr);gap:28px}
+@media(min-width:1000px){.wrap.toc{grid-template-columns:230px minmax(0,1fr)}}
+aside.toc{position:sticky;top:64px;align-self:start;font-size:14px;max-height:calc(100vh - 80px);overflow:auto}
+aside.toc a{display:block;text-decoration:none;color:var(--mute);padding:4px 0}
+aside.toc a:hover{color:var(--sea)}
+aside.toc b{display:block;margin-bottom:6px}
+@media(max-width:999px){aside.toc{display:none}}
+table{border-collapse:collapse;width:100%;margin:12px 0 18px;font-size:14.5px;display:block;overflow-x:auto}
+th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+th{background:var(--sand);font-weight:800}
+tr:nth-child(even) td{background:color-mix(in srgb,var(--sand) 35%,transparent)}
+code{background:var(--code);padding:1px 6px;border-radius:6px;font-size:.92em}
+pre{background:var(--code);padding:12px 14px;border-radius:10px;overflow-x:auto}
+pre code{background:none;padding:0}
+blockquote{margin:12px 0;padding:4px 16px;border-left:4px solid var(--gold);background:var(--sand);border-radius:0 10px 10px 0}
+hr{border:0;border-top:1px solid var(--line);margin:28px 0}
+.tag{font:800 11px/1 Nunito,sans-serif;padding:3px 7px;border-radius:999px;vertical-align:2px;color:#fff;white-space:nowrap}
+.tag.r{background:#1f8a4c}.tag.s{background:#c2790a}
+.hero{background:linear-gradient(135deg,#1683d8,#5cc2f5);color:#fff;border-radius:18px;padding:34px clamp(18px,4vw,44px);margin-bottom:6px}
+:root[data-x] .hero{}
+@media(prefers-color-scheme:dark){.hero{background:linear-gradient(135deg,#0f3a5e,#145c93)}}
+.hero p{font-size:18px;max-width:64ch;margin:.5em 0 0}
+.kf{display:flex;flex-wrap:wrap;gap:14px 38px;margin:20px 0 0}
+.kf div{font-size:14px;opacity:.95}
+.kf b{display:block;font:800 34px/1 "Baloo 2",sans-serif}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px;margin:18px 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;text-decoration:none;color:var(--ink);display:block}
+a.card:hover{border-color:var(--sea)}
+.card h3{margin:0 0 .3em;font-size:20px}
+.card p{margin:0;color:var(--mute);font-size:15px}
+.sw{display:inline-block;width:22px;height:22px;border-radius:6px;border:1px solid rgba(128,128,128,.5);vertical-align:middle;margin-right:2px}
+.swc{white-space:nowrap}
+.on{color:#1f8a4c;font-weight:800}.off{color:var(--mute)}
+details{margin:10px 0}
+summary{cursor:pointer;font-weight:800}
+.note{font-size:14px;color:var(--mute)}
+footer{border-top:1px solid var(--line);padding:22px max(4vw,14px);font-size:13.5px;color:var(--mute);text-align:center}
+footer p{margin:.3em auto;max-width:90ch}
+</style>
+</head>
+<body>
+<nav class="top"><a class="brand" href="index.html">Smash Fest! bóc tách</a><a class="l" href="index.html">Tổng quan</a><a class="l" href="gameplay.html">Cách chơi</a><a class="l" href="vat-ly.html" aria-current="page">Vật lý và bắn</a><a class="l" href="vat-lieu.html">Vật liệu</a><a class="l" href="mau-sac.html">Màu và đồ họa</a><a class="l" href="phan-tich.html">Phân tích thiết kế</a></nav>
+<div class="wrap toc">
+<aside class="toc"><b>Mục lục</b><a href="#a-ket-cau-vung-nho-dau">A. Kết cấu vững nhờ đâu</a><a href="#b-quy-luat-ban">B. Quy luật bắn</a><a href="#ap-vao-mot-game-unity-khac">Áp vào một game Unity khác</a><a href="#giu-khoi-dung-yen-luc-vao-man-tom-tat">Giữ khối đứng yên lúc vào màn (tóm tắt)</a></aside>
+<main>
+<h1 id="smash-fest-ket-cau-dung-vung-the-nao-quy-luat-ban">Smash Fest! — kết cấu đứng vững thế nào + quy luật bắn</h1>
+<p>Đọc từ code và dữ liệu game gốc ngày 28/12/2026: libil2cpp, <code>globalgamemanagers</code>, prefab và 1000 màn.
+<strong><span class="tag r">đọc</span></strong> = đọc thẳng từ lệnh máy hoặc dữ liệu. <strong><span class="tag s">suy</span></strong> = suy từ tên hàm và luồng gọi.</p>
+<hr>
+<h2 id="a-ket-cau-vung-nho-dau">A. Kết cấu vững nhờ đâu</h2>
+<p>Kết luận ngắn: <strong>không có keo, không có mối nối, không đóng băng, không kinematic.</strong> Khối là vật rời ngay từ đầu. Tháp đứng được là nhờ 5 thứ dưới đây cộng lại.</p>
+<h3 id="1-cai-dat-vat-ly-toan-cuc-physicsmanager-timemanager-doc">1. Cài đặt vật lý toàn cục — <code>PhysicsManager</code> / <code>TimeManager</code> <span class="tag r">đọc</span></h3>
+<table>
+<thead>
+<tr>
+<th>Thông số</th>
+<th>Game gốc</th>
+<th>Mặc định Unity</th>
+<th>Tác dụng</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Gravity</td>
+<td><strong>−25</strong></td>
+<td>−9.81</td>
+<td>khối rơi/lún nhanh, ổn định sớm, nhìn &quot;nặng&quot;</td>
+</tr>
+<tr>
+<td>Fixed Timestep</td>
+<td><strong>0.01</strong> (100 Hz)</td>
+<td>0.02</td>
+<td>bước nhỏ → ít xuyên, ít rung</td>
+</tr>
+<tr>
+<td>Default Solver Iterations</td>
+<td><strong>50</strong></td>
+<td>6</td>
+<td>giải tiếp xúc rất kỹ → tháp cao không lún dần</td>
+</tr>
+<tr>
+<td>Default Solver Velocity Iterations</td>
+<td><strong>12</strong></td>
+<td>1</td>
+<td>hết nảy/trượt nhẹ giữa các khối</td>
+</tr>
+<tr>
+<td>Solver Type</td>
+<td>PGS</td>
+<td>PGS</td>
+<td></td>
+</tr>
+<tr>
+<td>Contact Offset</td>
+<td>0.01</td>
+<td>0.01</td>
+<td></td>
+</tr>
+<tr>
+<td>Sleep Threshold</td>
+<td>0.005</td>
+<td>0.005</td>
+<td></td>
+</tr>
+<tr>
+<td>Bounce Threshold</td>
+<td>2</td>
+<td>2</td>
+<td></td>
+</tr>
+<tr>
+<td>Default Max Depenetration Velocity</td>
+<td>10</td>
+<td>10</td>
+<td></td>
+</tr>
+<tr>
+<td>Max Angular Speed</td>
+<td>50</td>
+<td>7</td>
+<td>khối văng xoay tít được</td>
+</tr>
+<tr>
+<td>Contacts Generation</td>
+<td>PCM</td>
+<td>PCM</td>
+<td></td>
+</tr>
+<tr>
+<td>Friction Type</td>
+<td>Patch</td>
+<td>Patch</td>
+<td>Improved Patch Friction <strong>tắt</strong>, Adaptive Force <strong>tắt</strong></td>
+</tr>
+</tbody></table>
+<h3 id="2-warm-up-2-giay-dau-moi-man-physicswarmup-doc">2. Warm-up 2 giây đầu mỗi màn — <code>PhysicsWarmup</code> <span class="tag r">đọc</span></h3>
+<ul>
+<li><code>AfterStageSetup</code> gọi <code>PhysicsWarmup.RunWarmup(các khối)</code>.</li>
+<li>Trong lúc warm-up, solver của từng khối được đẩy lên cao. Hết thời gian thì hạ về mức chơi bình thường.</li>
+<li>Mức chia theo cấu hình máy, bảng ở cuối trang: máy mạnh 200/50 → 50/12, máy vừa 100/25 → 20/6, máy yếu 50/10 → 10/3.
+Máy không xếp được hạng: warm-up 50/8 → chơi 16/4, chỉ <strong>0.5 s</strong>.</li>
+<li>Ý đồ: lúc vào màn các khối chỉ phải lún vài mm cho khớp (xem mục 3), solver rất kỹ làm việc đó mà không rung. Sau đó hạ xuống cho đỡ tốn CPU.</li>
+</ul>
+<h3 id="3-collider-nho-hon-o-luoi-mot-chut-doc">3. Collider nhỏ hơn ô lưới một chút <span class="tag r">đọc</span></h3>
+<p>Mỗi khối dùng <strong>MeshCollider convex</strong> làm từ một mesh riêng <code>*_COL</code>, không lấy mesh hiển thị.
+Kích thước thật của collider (nửa cạnh × 2):</p>
+<table>
+<thead>
+<tr>
+<th>Khối</th>
+<th>Rộng × sâu</th>
+<th>Cao (ô 1)</th>
+<th>Cao (ô 5)</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Đá / băng vuông</td>
+<td>0.992 × 0.994</td>
+<td>0.990</td>
+<td>4.928</td>
+</tr>
+<tr>
+<td>Lon trụ / đá trụ / hộp trụ</td>
+<td>0.994 × 0.994</td>
+<td>0.992</td>
+<td>4.944</td>
+</tr>
+<tr>
+<td>Lon vuông</td>
+<td>0.992 × 0.992</td>
+<td>—</td>
+<td>4.956</td>
+</tr>
+<tr>
+<td>Hộp vuông</td>
+<td>0.996 × 0.998</td>
+<td>0.996</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Hũ mứt</td>
+<td>0.986 × 0.986</td>
+<td>1.000</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Lỗ sâu</td>
+<td>BoxCollider 0.99³</td>
+<td></td>
+<td></td>
+</tr>
+</tbody></table>
+<ul>
+<li>Trong file màn, tâm khối nằm đúng lưới 0.5 m, mặt khối chạm sát nhau (khe 0). Vì collider hẹp hơn 4–14 mm, <strong>hai khối cạnh nhau không bao giờ lồng vào nhau.</strong> Vậy lúc bắt đầu không có lực đẩy tách (depenetration), là nguyên nhân số 1 làm tháp tự rung hoặc nổ tung.</li>
+<li>Theo chiều cao, collider thấp hơn ô vài mm, nên mỗi tầng rơi vài mm lúc vào màn. Warm-up 2 s hấp thụ phần này.</li>
+</ul>
+<h3 id="4-rigidbody-va-vat-lieu-tung-khoi-prefab-baseobject-start-doc">4. Rigidbody và vật liệu từng khối — prefab + <code>BaseObject.Start</code> <span class="tag r">đọc</span></h3>
+<ul>
+<li>Mass trong prefab là 1, rồi <code>SetObjectMasses</code> gán lại theo bảng <code>ObjectMassMaps</code>: đá 4–12, hộp 2.5–9, băng 3–13.5, lon và hũ 1–5, nón 0.75.</li>
+<li>Drag 0, angularDrag 0. <strong>Interpolation: None. Collision Detection: Discrete.</strong> Không có constraints, không kinematic.</li>
+<li>Mỗi khối được tạo <strong>PhysicMaterial riêng</strong>: ma sát 0.6/0.6, nảy 0. Băng là 0.05/0.05.</li>
+<li>Bàn: kinematic, BoxCollider, ma sát 0.6, nảy 0.</li>
+<li>Bi: SphereCollider r = 0.35, <strong>Continuous Dynamic</strong>, nặng 1.5. Chỉ bi dùng continuous, khối thì không.</li>
+</ul>
+<h3 id="5-ban-chuyen-dong-ma-khong-lam-do-thap-table-doc">5. Bàn chuyển động mà không làm đổ tháp — <code>Table</code> <span class="tag r">đọc</span></h3>
+<ul>
+<li><strong>Bàn xoay:</strong> mỗi <code>FixedUpdate</code> gọi <code>rb.MoveRotation(rot × Euler(0, rotSpeed·dt, 0))</code>. Bàn là kinematic nên ma sát kéo khối quay theo, quay đều ngay từ đầu. Tốc độ trong 1000 màn: hầu hết ±10 °/s, có màn 8, 15, tối đa 20.</li>
+<li><strong>Bàn trượt ngang/dọc, lúc đổi hướng</strong> (<code>ChangeHorizontalVelocity</code>): đặt vận tốc bàn mới, rồi <code>ApplyImpulseToTouchingOwners</code> cộng cho <strong>mọi khối và bi đang dính bàn qua chuỗi tiếp xúc</strong> một xung <code>mass × Δv</code> theo hướng trượt.
+→ Cả tháp đổi vận tốc cùng lúc với bàn, không bị quán tính làm trượt hay ngã. Đây là mẹo chính để bàn trượt mà tháp không đổ.</li>
+<li>&quot;Đứng yên&quot; luôn đo <strong>so với bàn</strong> (trừ vận tốc bàn và vận tốc tiếp tuyến do bàn xoay). Khối nằm trên bàn xoay vẫn được tính là đứng yên.</li>
+</ul>
+<h3 id="6-cach-xep-khoi-trong-1000-man-doc-tu-do">6. Cách xếp khối trong 1000 màn [đọc, tự đo]</h3>
+<p>Gần 120 nghìn khối:</p>
+<ul>
+<li>Tâm khối <strong>trên lưới 0.5 m</strong>. Hướng: 96.6% đứng thẳng, 3.1% nằm ngang, 0.3% nghiêng.</li>
+<li>Khối 1×1×1 chiếm 65%. Thanh dài (3–5 ô) đặt <strong>nằm ngang làm dầm</strong> nhiều hơn đặt đứng: 1×3 đứng 6222, nằm ngang theo x 6209, theo z 2956.</li>
+<li>Độ đỡ của khối không nằm trên bàn:<ul>
+<li>88% có mặt đáy được đỡ kín.</li>
+<li>11.5% được đỡ một phần (thường 1/2, 2/3, 3/4). <strong>98% trong số này có tâm nằm trong vùng đỡ.</strong> Chỉ 205 khối có tâm ra ngoài vùng đỡ (đua ra).</li>
+<li>3303 dầm nằm trên ≥ 2 điểm đỡ.</li>
+<li>1.5% không có gì ngay bên dưới: đặt trên nón/trụ lệch cao độ hoặc trên bàn khác.</li>
+</ul>
+</li>
+<li>Chiều cao tháp: trung vị 9 tầng, 90% ≤ 10, tối đa 13.</li>
+<li><strong>Không xếp nặng dưới nhẹ trên:</strong> tỉ lệ đá/hộp/lon/hũ/băng gần như giống nhau ở mọi tầng. Lon nhẹ vẫn đỡ đá nặng. Hàng nghìn khối còn đặt trên lon trụ và lon nón.
+→ Độ vững đến từ vật lý (mục 1–4), <strong>không</strong> đến từ việc sắp xếp theo khối lượng.</li>
+<li>4% khối chìa ra ngoài mép bàn, nhưng hầu hết vẫn có tâm trên bàn (426 so với 25).</li>
+</ul>
+<h3 id="7-vung-giam-toc-dampenarea-doc">7. Vùng giảm tốc <code>DampenArea</code> <span class="tag r">đọc</span></h3>
+<p>Khối đi vào trigger có tag <code>DampenArea</code> lần đầu thì <strong>vận tốc z × 0.3</strong>, mỗi khối chỉ một lần. Khối bị bắn văng ra sau sẽ chậm lại, rơi gần bàn và chạm đất sớm.
+Đường cuối bàn của bi: <code>TableEndLineZ</code> = z lớn nhất của bàn + 40. Bi qua mốc đó thì drag = 0.5.</p>
+<hr>
+<h2 id="b-quy-luat-ban">B. Quy luật bắn</h2>
+<h3 id="bo-cuc-canh-doc">Bố cục cảnh <span class="tag r">đọc</span></h3>
+<ul>
+<li>Camera: (0, 5.83, −39.5), cúi xuống 3°, <strong>FOV dọc 30°</strong>, phối cảnh.</li>
+<li>Gốc pháo: (0, 3.6, −33.5), ngay trước camera và thấp hơn một chút. Bàn ở z ≈ 0, cao ~2.9.
+→ Đạn bay gần trùng hướng nhìn: <strong>chạm vào đâu thì gần như trúng đúng chỗ đó.</strong></li>
+</ul>
+<h3 id="chon-diem-dich-cannon-trygettarget-doc">Chọn điểm đích — <code>Cannon.TryGetTarget</code> <span class="tag r">đọc</span></h3>
+<ol>
+<li>Bắn tia từ camera qua ngón tay. <code>Physics.Raycast</code> dài <strong>100 m</strong> vào layer khối. Trúng khối thì đích = <strong>đúng điểm trên mặt khối</strong>.</li>
+<li>Không trúng khối thì cắt tia với <strong>mặt phẳng thẳng đứng xuyên qua công trình</strong> (<code>BoundingPlane</code>). Hình chữ nhật hợp lệ:<ul>
+<li>x: từ mép trái đến mép phải của toàn bộ renderer khối và bàn trong chặng;</li>
+<li>y: từ đáy thấp nhất <strong>lên vô hạn</strong> (giới hạn trên là 1000).
+Chạm vào khoảng trống giữa/trên các tháp vẫn bắn được, đích là điểm trên mặt phẳng đó. [đọc phần cắt và kiểm tra; độ sâu z của mặt phẳng là suy]</li>
+</ul>
+</li>
+<li>Ngoài 2 trường hợp trên (chạm ra ngoài hai bên hoặc dưới bàn): hiện chữ &quot;TapOnTable&quot;, <strong>không bắn, không mất lượt</strong>.</li>
+</ol>
+<h3 id="tinh-duong-bay-trycalculateballisticvelocity-doc">Tính đường bay — <code>TryCalculateBallisticVelocity</code> <span class="tag r">đọc</span></h3>
+<ul>
+<li>Công thức góc bắn đạn đạo với <strong>tốc độ cố định 180</strong> và g = 25, chọn <strong>nghiệm góc thấp</strong>:
+<code>tanθ = (v² − √(v⁴ − g(g·d² + 2·h·v²))) / (g·d)</code>, d = khoảng cách ngang, h = chênh cao.</li>
+<li>Khoảng cách ~33 m thì bay ~0.19 s và rơi ~0.45 m, nên pháo chỉ ngóc lên rất ít. Bi gần như bay thẳng tới điểm chạm.</li>
+<li>Không có nghiệm thì không bắn.</li>
+</ul>
+<h3 id="thao-tac-doc">Thao tác <span class="tag r">đọc</span></h3>
+<ul>
+<li><strong>Giữ tay</strong>: mỗi frame tính lại đích và vận tốc, pháo xoay theo hướng bắn (<code>LookAtTarget</code>, <code>LookRotation</code>).</li>
+<li><strong>Nhả tay</strong>: bắn → lượt −1, <code>endBlocker</code> +1, chạy anim Shoot, <strong>trễ 1/30 s</strong> rồi thả bi từ đầu nòng.</li>
+<li><strong>Không có thời gian chờ giữa hai phát</strong>: <code>CheckForClick</code> không kiểm tra bi đang bay. Có thể bắn liên tục, pool có 5 viên.</li>
+<li>Bi lúc rời nòng: vận tốc 180 theo hướng đã tính, xoay ngẫu nhiên <code>onUnitSphere × 10</code>.</li>
+</ul>
+<h3 id="bi-va-vao-khoi-doc">Bi va vào khối <span class="tag r">đọc</span></h3>
+<ol>
+<li>Mỗi bước vật lý bi SphereCast trước một đoạn <code>v·dt</code>. Sắp chạm khối <strong>lần đầu</strong> → tốc độ ép về <strong>90</strong>, giữ hướng, vận tốc góc giảm.</li>
+<li>Va khối thường (lon, hộp, đá, băng, TNT): khối bị trúng nhận va chạm vật lý thật (bi 1.5 kg, 90 m/s). Đồng thời <strong>mọi khối khác chạm nối tiếp với nó</strong> (<code>CollectConnected</code>, chỉ loang qua khối, không loang qua bàn) nhận xung <strong>3 / khoảng cách</strong> hướng từ bi ra.
+Ví dụ: khối cách 1 m nhận 3, cách 3 m nhận 1. Khối nhẹ (lon 1) bị hất mạnh, khối nặng (đá 12) gần như không nhúc nhích.
+→ <strong>Quy luật cho người chơi:</strong> bắn vào chỗ tiếp giáp của cụm lớn thì cả cụm rung. Tháp nhẹ cao thì đổ, chân đá nặng thì không.</li>
+<li>Chỉ lần chạm đầu có boom. Các lần va sau là vật lý thường.</li>
+<li>Hũ mứt bị đập &gt; 18 m/s thì vỡ, bi xuyên qua và giữ lại 50% → 80% → 80%… tốc độ, nên <strong>một phát có thể xuyên cả hàng hũ</strong>.</li>
+<li>Bi trúng TNT: nổ bán kính 1.3, bi vẫn bay tiếp.</li>
+<li>Bi trúng mặt lỗ sâu (vùng 70% giữa mặt) thì bị nuốt. Trúng cạnh thì như khối thường.</li>
+<li>Bi chạm đất: lăn tiếp, vận tốc ngang × 0.6, không nảy. Bi đứng yên 0.5 s (hoặc 1.5 s nếu đã chạm đất) thì biến mất.</li>
+</ol>
+<h3 id="tom-tat-quy-luat-ban">Tóm tắt quy luật bắn</h3>
+<ul>
+<li>Ngắm = chạm thẳng vào chỗ muốn trúng. Không có lực bắn, không có góc tự chọn, không có gió.</li>
+<li>Mọi phát có cùng tốc độ va (90) → kết quả dễ đoán, chỉ phụ thuộc <strong>vị trí trúng</strong> và <strong>khối lượng các khối</strong>.</li>
+<li>Mỗi phát là một lượt. Bắn hụt ra ngoài vùng hợp lệ thì không mất lượt.</li>
+<li>Cách chơi hiệu quả: bắn <strong>thấp vào chân</strong> cụm nhẹ để cả cụm đổ khỏi bàn; bắn <strong>hàng hũ</strong> để xuyên; bắn <strong>TNT</strong> để xoá vùng.</li>
+</ul>
+<hr>
+<h2 id="ap-vao-mot-game-unity-khac">Áp vào một game Unity khác</h2>
+<ol>
+<li>Project Settings &gt; Physics: gravity −25, solver 50/12, max angular speed 50. Time: fixed 0.01.</li>
+<li>Collider khối nhỏ hơn ô lưới 4–14 mm theo chiều ngang, thấp hơn ô vài mm. Đặt tâm khối đúng lưới.</li>
+<li>Warm-up: 2 s đầu đặt <code>rb.solverIterations</code> / <code>solverVelocityIterations</code> cao rồi hạ xuống.</li>
+<li>Bàn kinematic + MoveRotation. Bàn trượt đổi hướng → cộng <code>mass·Δv</code> cho cả chuỗi khối đang chạm bàn.</li>
+<li>Pháo: raycast khối → mặt phẳng công trình. Đạn đạo góc thấp v = 180. Ép 90 trước va đầu. Boom 3/d qua cụm tiếp xúc.</li>
+</ol>
+<hr>
+<h2 id="giu-khoi-dung-yen-luc-vao-man-tom-tat">Giữ khối đứng yên lúc vào màn (tóm tắt)</h2>
+<ul>
+<li><code>GameController.AfterStageSetup</code> gọi <code>PhysicsWarmup.RunWarmup(khối)</code>: 2 giây đầu mỗi khối chạy bộ giải rất kỹ, sau đó về mức thường.<table>
+<thead>
+<tr>
+<th>Máy</th>
+<th>lúc khởi động (vị trí/vận tốc)</th>
+<th>khi chơi</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>mạnh</td>
+<td>200/50</td>
+<td>50/12</td>
+</tr>
+<tr>
+<td>vừa</td>
+<td>100/25</td>
+<td>20/6</td>
+</tr>
+<tr>
+<td>yếu</td>
+<td>50/10</td>
+<td>10/3</td>
+</tr>
+</tbody></table>
+</li>
+<li>Không đóng băng, không mối nối, không kinematic. Khối là vật rời ngay từ đầu: ma sát 0,6 (băng 0,05), drag 0, xếp trên lưới 1 m, thân cao 0,99 m.</li>
+<li>Bàn: kinematic, MoveRotation mỗi bước, quay đều ngay (không tăng tốc dần), đa số 8–15°/s; mặt bàn là BoxCollider, ma sát 0,6.</li>
+<li>PhysicsManager: gravity −25, dt 0,01, solver PGS, contact offset 0,01.</li>
+<li>Pháo: BallSpeed 180, BallHitSpeed 90, BallMass 1,5 (khối 1x1x1 = 1), FirstHitBoomPower 3.</li>
+</ul>
+
+</main>
+</div>
+<footer>
+<p>Trang nghiên cứu cá nhân, không liên kết với nhà phát triển Smash Fest!. Tên game và nhãn hiệu thuộc về chủ sở hữu.</p>
+<p>Trang này chỉ có chữ, con số và hình vẽ lại. Không chứa texture, mô hình, âm thanh hay màn chơi gốc.</p>
+</footer>
+</body>
+</html>
