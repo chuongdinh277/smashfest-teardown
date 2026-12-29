@@ -18,6 +18,7 @@ const PAGES = [
   ['vat-lieu.html', 'Vật liệu'],
   ['mau-sac.html', 'Màu và đồ họa'],
   ['phan-tich.html', 'Phân tích thiết kế'],
+  ['tool.html', 'Tool xếp level'],
 ];
 
 const CSS = `
@@ -364,6 +365,7 @@ ${groupsHtml}
 <a class="card" href="vat-ly.html"><h3>Vật lý và bắn</h3><p>Vì sao tháp xếp tự do vẫn đứng vững: solver, warm-up, collider nhỏ hơn ô lưới. Quy luật ngắm và va chạm của bi.</p></a>
 <a class="card" href="vat-lieu.html"><h3>Vật liệu</h3><p>Shader Toony Colors Pro, ramp, matcap, mask, màu bóng. Bảng thông số từng material, có ô màu.</p></a>
 <a class="card" href="mau-sac.html"><h3>Màu và đồ họa</h3><p>Color space, URP, đèn, ambient, camera, vì sao game không có hậu kỳ.</p></a>
+<a class="card" href="tool.html"><h3>Tool xếp level</h3><p>Chọn vật liệu, xếp khối kiến trúc trên bàn xoay, đặt bot, kiểm tra độ vững, xuất JSON và code GridBuilder.</p></a>
 <a class="card" href="phan-tich.html"><h3>Phân tích thiết kế</h3><p>Nhịp độ khó 10 màn, thống kê 1000 level, hình chính diện vẽ lại, meta và kiếm tiền.</p></a>
 </div>
 
@@ -390,5 +392,11 @@ ${groupsHtml}
   fs.unlinkSync(path.join(OUT, '.mat-count'));
 }
 
+// ---------- Tool xếp level ----------
+{
+  const nav = '<nav class="top"><a class="brand" href="index.html">Smash Fest! bóc tách</a>' + PAGES.map(([f, t]) => '<a class="l" href="' + f + '"' + (f === 'tool.html' ? ' aria-current="page"' : '') + '>' + t + '</a>').join('') + '</nav>';
+  const t = fs.readFileSync(path.join(__dirname, 'tool.template.html'), 'utf8').replace('{{NAV}}', nav);
+  write('tool.html', t);
+}
 fs.writeFileSync(path.join(OUT, '.nojekyll'), '');
 console.log('done', fs.readdirSync(OUT));
