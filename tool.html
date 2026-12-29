@@ -26,6 +26,7 @@ nav.top a.l[aria-current=page]{background:var(--sea);color:#fff}
 .col.r{border-right:0;border-left:1px solid var(--line)}
 .mid{display:flex;flex-direction:column;min-height:0;min-width:0}
 .mid .pv{flex:1;min-height:0;position:relative;background:var(--cv)}
+.mid .pv canvas{position:absolute;inset:0}
 canvas{display:block;width:100%;height:100%;touch-action:none}
 button,select,input{font:inherit;color:inherit}
 button{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:5px 10px;cursor:pointer;font-weight:700}
@@ -110,7 +111,7 @@ dialog textarea{width:100%;height:340px;font:12px/1.4 monospace;background:var(-
 
  <div class="mid">
   <div class="bar" style="border-top:0">
-   <b>Tầng</b>
+   <button id="mode3d" class="on">3D</button><button id="modePlan">Mặt bằng</button><b style="margin-left:10px">Tầng</b>
    <button id="yDn" title="[">−</button>
    <input id="yIn" type="number" min="0" max="30" value="0" style="width:64px">
    <button id="yUp" title="]">+</button>
@@ -120,12 +121,12 @@ dialog textarea{width:100%;height:340px;font:12px/1.4 monospace;background:var(-
    <span style="flex:1"></span>
    <button id="bFit">Căn giữa</button>
   </div>
-  <div class="pv"><canvas id="plan"></canvas><div class="pane-title">MẶT BẰNG tầng <span id="pLayer">0</span> · camera ở dưới · x sang phải, z lên trên</div></div>
+  <div class="pv"><canvas id="big3d"></canvas><canvas id="plan" style="display:none"></canvas><div class="pane-title" id="paneT"></div></div>
  </div>
 
  <div class="col r">
   <div class="right-stack">
-   <div class="view"><canvas id="v3d"></canvas><div class="pane-title">3D (kéo để xoay)</div></div>
+   <div class="view" id="wrap3d" style="display:none"><canvas id="v3d"></canvas><div class="pane-title">3D (kéo để xoay)</div></div>
    <div style="display:flex;gap:8px;flex-wrap:wrap">
     <label class="c" style="margin:0"><input type="checkbox" id="oSpin"> Quay theo bàn</label>
     <label class="c" style="margin:0"><input type="checkbox" id="oBots" checked> Hiện bot</label>
@@ -206,7 +207,7 @@ const KEY='sf-level-tool-v1';
 
 let state = {levels:[], cur:null};
 let nextId = 1;
-const view = {tool:'place', mat:'Stone_Square', n:1, o:'V', sym:'none', layer:0, sx:0, sy:0, scale:34, elev:'front', hover:null, drag:null, spin:false, ang:0.6, pit:0.55, showBot:true, showBelow:true, showAbove:false, selected:new Set()};
+const view = {tool:'place', mat:'Stone_Square', n:1, o:'V', sym:'none', layer:0, sx:0, sy:0, scale:34, elev:'front', hover:null, drag:null, spin:false, ang:0.6, pit:0.55, showBot:true, showBelow:true, showAbove:false, selected:new Set(), mode:'3d', z3:1, px3:0, py3:0, a3:null};
 const undoStack=[], redoStack=[];
 
 function newLevel(name){
@@ -257,6 +258,7 @@ function tryAdd(list){
  // list: block objects (no id). Trả về số khối thêm được.
  let added=0,skipped=0; const L=lv(); const pending=[];
  for(const b0 of list) for(const b of symVariants(b0)){
+  if(![b.x,b.y,b.z,b.n].every(Number.isFinite)){skipped++;continue}
   const nb=mk(b.t,b.n,b.o,b.x,b.y,b.z);
   const a=bb(nb);
   if(pending.some(p=>overlap3(a,bb(p)))||conflicts(nb).length){skipped++;continue}
@@ -514,37 +516,116 @@ function blockFaces(b){
 const LIGHT=norm([-.4,.85,-.35]);
 function norm(v){const l=Math.hypot(...v);return v.map(q=>q/l)}
 function rot3(p,th){const c=Math.cos(th),s=Math.sin(th);return [p[0]*c+p[2]*s,p[1],-p[0]*s+p[2]*c]}
-function draw3D(){
- const [W,H,d]=fit(c3); const L=lv(); const x=x3; x.clearRect(0,0,W,H); x.fillStyle=css('--cv');x.fillRect(0,0,W,H);
+const cB=document.getElementById('big3d'), xB=cB.getContext('2d');
+let pickData=null;
+function render3D(c,x,big){
+ const [W,H,d]=fit(c); const L=lv(); x.clearRect(0,0,W,H); x.fillStyle=css('--cv');x.fillRect(0,0,W,H);
  const th=view.ang+(view.spin?view.spinAng:0), ph=view.pit; const cph=Math.cos(ph),sph=Math.sin(ph);
- const R=L.table.dia/2/L.table.u; const sc=Math.min(W,H)/ (R*2.6)*1.0;
- const cy=H*0.62, cx=W/2;
+ const R=L.table.dia/2/L.table.u; const sc=Math.min(W,H)/(R*2.6)*(big?view.z3*1.25:1);
+ const cy=H*0.62+(big?view.py3*d:0), cx=W/2+(big?view.px3*d:0);
  const proj=p=>{const q=rot3(p,th);return [cx+q[0]*sc,cy-(q[1]*cph+q[2]*sph)*sc,-q[1]*sph+q[2]*cph]};
- const lightR=rot3(LIGHT,0);
- const polys=[];
- const addFaces=(faces,col,dk,isBot)=>{
+ let polys=[];
+ const addFaces=(faces,col,dk,owner,sel)=>{
   for(const f of faces){
-   const nr=rot3(f.n,th); const dot=nr[0]*0+(-nr[1]*sph)+nr[2]*cph; // n · (0,-sinφ,cosφ)
+   const nr=rot3(f.n,th); const dot=(-nr[1]*sph)+nr[2]*cph;
    if(dot>0.0001)continue;
    const pv=f.v.map(proj); const dep=pv.reduce((s,p)=>s+p[2],0)/pv.length;
    const li=Math.max(0,f.n[0]*LIGHT[0]+f.n[1]*LIGHT[1]+f.n[2]*LIGHT[2]);
-   const t=.35+.65*li; polys.push({pv,dep,col:mix(dk,col,t),stroke:isBot?'rgba(0,0,0,.35)':'rgba(0,0,0,.28)'});
+   const t=.35+.65*li; polys.push({pv,dep,col:mix(dk,col,t),stroke:sel===2||sel===true?'#f3b51c':sel===1?'#e8402f':'rgba(0,0,0,.28)',lw:sel?2.5:1,owner,n:f.n,v0:f.v[0]});
   }
  };
- // bàn
  const disc=prismFaces(0,-.15,0,.3,R,R,'y',48); const ped=prismFaces(0,-.9,0,1.2,R*.3,R*.3,'y',20);
- const tp=[]; addFaces(disc,'#d9e8f5','#5a7fa8');addFaces(ped,'#5b9ad6','#1b3f78');
- const tablePolys=polys.splice(0);
- for(const b of L.blocks){const m=MAT[b.t];addFaces(blockFaces(b),m.c,m.d.length===7?m.d:'#334466')}
+ addFaces(disc,'#d9e8f5','#5a7fa8',{kind:'table'});addFaces(ped,'#5b9ad6','#1b3f78',{kind:'ped'});
+ const tablePolys=polys; polys=[];
+ const bad=new Set(validate_cache.res.filter(r=>r.lv==='err').flatMap(r=>r.ids));
+ for(const b of L.blocks){const m=MAT[b.t];addFaces(blockFaces(b),m.c,m.d.length===7?m.d:'#334466',{kind:'block',id:b.id},big&&(view.selected.has(b.id)?2:bad.has(b.id)?1:0))}
  if(view.showBot)for(const bt of L.bots){
   const yaw=bt.yaw*Math.PI/180; const faces=prismFaces(bt.x,bt.y+.55,bt.z,1.1,.28,.22,'y',10).concat(prismFaces(bt.x,bt.y+1.28,bt.z,.46,.26,.26,'y',10));
-  addFaces(faces,'#f05a4b','#7a1010',true);
-  const nose=[bt.x+Math.sin(yaw)*.34,bt.y+1.3,bt.z+Math.cos(yaw)*.34]; addFaces(boxFaces([nose[0]-.1,nose[0]+.1,nose[1]-.08,nose[1]+.08,nose[2]-.1,nose[2]+.1]),'#ffe9b0','#a06a10',true);
+  const ow={kind:'bot',id:bt.id}; const sel=big&&view.selected.has(bt.id);
+  addFaces(faces,'#f05a4b','#7a1010',ow,sel);
+  const nose=[bt.x+Math.sin(yaw)*.34,bt.y+1.3,bt.z+Math.cos(yaw)*.34]; addFaces(boxFaces([nose[0]-.1,nose[0]+.1,nose[1]-.08,nose[1]+.08,nose[2]-.1,nose[2]+.1]),'#ffe9b0','#a06a10',ow,sel);
  }
- const paint=(arr)=>{arr.sort((a,b)=>b.dep-a.dep);for(const p of arr){x.beginPath();p.pv.forEach((q,i)=>i?x.lineTo(q[0],q[1]):x.moveTo(q[0],q[1]));x.closePath();x.fillStyle=p.col;x.fill();x.strokeStyle=p.stroke;x.lineWidth=1;x.stroke()}};
+ const paint=(arr,alpha)=>{arr.sort((a,b)=>b.dep-a.dep);x.globalAlpha=alpha||1;for(const p of arr){x.beginPath();p.pv.forEach((q,i)=>i?x.lineTo(q[0],q[1]):x.moveTo(q[0],q[1]));x.closePath();x.fillStyle=p.col;x.fill();x.strokeStyle=p.stroke;x.lineWidth=(p.lw||1)*(big?d:1);x.stroke()}x.globalAlpha=1};
  paint(tablePolys); paint(polys);
+ if(big){
+  pickData={W,H,d,sc,cx,cy,th,ph,polys:tablePolys.concat(polys),proj};
+  // lưới mờ trên mặt bàn khi đang trỏ vào bàn, và khối ma
+  drawGhost3D(x,proj,th,sph,cph,d);
+  x.fillStyle=css('--mute');x.font=(12*d)+'px Nunito';x.textAlign='left';
+  x.fillText(view.a3?'Đang chờ điểm cuối ('+TOOLS.find(t=>t[0]===view.tool)[1]+'): click để chốt, Esc để huỷ':'',10*d,H-10*d);
+ }
 }
-function mix(dk,c,t){const a=parseInt(dk.slice(1),16),b=parseInt(c.slice(1),16);const f=(s)=>{const r=Math.round((a>>16&255)*(1-t)+(b>>16&255)*t),g=Math.round((a>>8&255)*(1-t)+(b>>8&255)*t),bl=Math.round((a&255)*(1-t)+(b&255)*t);return [r,g,bl]};const [r,g,bl]=f();return `rgb(${r},${g},${bl})`}
+function draw3D(){render3D(c3,x3,false)}
+function drawBig(){render3D(cB,xB,true)}
+
+/* --- chọn điểm trong 3D --- */
+function inPoly(pv,x,y){let c=false;for(let i=0,j=pv.length-1;i<pv.length;j=i++){const a=pv[i],b=pv[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])c=!c}return c}
+function planeHit(P,sx,sy,n,pt){
+ const a=(sx-P.cx)/P.sc, h=(P.cy-sy)/P.sc, cph=Math.cos(P.ph), sph=Math.sin(P.ph);
+ const nr=rot3(n,P.th); const dd=n[0]*pt[0]+n[1]*pt[1]+n[2]*pt[2];
+ const rhs=dd-nr[0]*a; const det=cph*nr[2]-sph*nr[1]; if(Math.abs(det)<1e-6)return null;
+ const b=(h*nr[2]-sph*rhs)/det, c=(cph*rhs-nr[1]*h)/det;
+ return {p:rot3([a,b,c],-P.th),depth:-b*sph+c*cph};
+}
+function pick3D(e){
+ const P=pickData; if(!P)return null; const r=cB.getBoundingClientRect();
+ const sx=(e.clientX-r.left)*cB.width/r.width, sy=(e.clientY-r.top)*cB.height/r.height; let best=null;
+ for(const p of P.polys){
+  if(p.owner.kind==='ped')continue;
+  if(!inPoly(p.pv,sx,sy))continue; const h=planeHit(P,sx,sy,p.n,p.v0); if(!h)continue;
+  if(!best||h.depth<best.depth)best={owner:p.owner,n:p.n,p:h.p,depth:h.depth};
+ }
+ best&&(best.sx=sx,best.sy=sy);
+ return best;
+}
+function groundPoint(e,y){ // giao tia với mặt phẳng ngang y
+ const P=pickData; if(!P)return null; const r=cB.getBoundingClientRect();
+ const sx=(e.clientX-r.left)*cB.width/r.width, sy=(e.clientY-r.top)*cB.height/r.height;
+ const h=planeHit(P,sx,sy,[0,1,0],[0,y,0]); return h&&h.p;
+}
+function axisOf(n){const a=[Math.abs(n[0]),Math.abs(n[1]),Math.abs(n[2])];const i=a.indexOf(Math.max(...a));return {i,sign:n[i]>=0?1:-1}}
+function target3D(hit){
+ // trả về {cx,cz,y,top} ô đích khi đặt khối mới sát mặt đang trỏ
+ if(!hit)return null; const ow=hit.owner; if(ow.kind==='bot')return null; const p={x:hit.p[0],y:hit.p[1],z:hit.p[2]}; const {i,sign}=axisOf(hit.n);
+ const m=MAT[view.mat]; const nn=Math.min(view.n,m.max); const o=canOrient(view.mat)?view.o:'V'; const hgt=o==='V'?nn:1;
+ if(ow.kind==='table'||(i===1&&sign>0)){const y=ow.kind==='table'?0:Math.round(p.y);return {cx:Math.round(p.x),cz:Math.round(p.z),y,top:true,px:p.x,pz:p.z}}
+ if(i===1&&sign<0){const y=Math.round(p.y)-hgt;return {cx:Math.round(p.x),cz:Math.round(p.z),y:Math.max(0,y),top:false,px:p.x,pz:p.z}}
+ const y=Math.max(0,Math.floor(p.y-.001));
+ if(i===0)return {cx:Math.round(p.x+.5*sign),cz:Math.round(p.z),y,top:false,px:p.x,pz:p.z};
+ return {cx:Math.round(p.x),cz:Math.round(p.z+.5*sign),y,top:false,px:p.x,pz:p.z};
+}
+let hover3=null; // {t:target, hit}
+function ghostList3D(){
+ const t=hover3&&hover3.t; if(!t&&!view.a3)return [];
+ const sv={h:view.hover,l:view.layer,d:view.drag};
+ let list=[];
+ try{
+  if(view.a3){const g=hover3&&hover3.plane; if(!g)return []; view.layer=view.a3.y; view.hover={x:g.cx,z:g.cz}; view.drag={x0:view.a3.x0,z0:view.a3.z0}; list=ghostBlocks()}
+  else{ view.layer=t.y; view.hover={x:t.cx,z:t.cz}; view.drag=null; list=ghostBlocks() }
+ }finally{view.hover=sv.h;view.layer=sv.l;view.drag=sv.d}
+ return list;
+}
+function drawGhost3D(x,proj,th,sph,cph,d){
+ if(!hover3)return;
+ const t=hover3.t;
+ if(view.tool==='bot'&&t&&t.top){
+  const bx=snap(t.px,true),bz=snap(t.pz,true);
+  const faces=prismFaces(bx,t.y+.55,bz,1.1,.28,.22,'y',10); const arr=[];
+  for(const f of faces){const nr=rot3(f.n,th);if((-nr[1]*sph)+nr[2]*cph>0.0001)continue;const pv=f.v.map(proj);arr.push({pv,dep:pv.reduce((s,p)=>s+p[2],0)/pv.length})}
+  arr.sort((a,b)=>b.dep-a.dep);x.globalAlpha=.6;x.fillStyle='#f05a4b';for(const p of arr){x.beginPath();p.pv.forEach((q,i)=>i?x.lineTo(q[0],q[1]):x.moveTo(q[0],q[1]));x.closePath();x.fill();x.strokeStyle='#fff';x.stroke()}x.globalAlpha=1;return;
+ }
+ if(!['place','pillar','beam','slab','row'].includes(view.tool))return;
+ const list=ghostList3D(); const arr=[];
+ for(const g0 of list)for(const g of symVariants(g0)){
+  const badc=conflicts(g).length>0; const m=MAT[g.t];
+  for(const f of blockFaces(g)){const nr=rot3(f.n,th);if((-nr[1]*sph)+nr[2]*cph>0.0001)continue;const pv=f.v.map(proj);
+   const li=Math.max(0,f.n[0]*LIGHT[0]+f.n[1]*LIGHT[1]+f.n[2]*LIGHT[2]);arr.push({pv,dep:pv.reduce((s,p)=>s+p[2],0)/pv.length,col:badc?mix('#600000','#ff5a4a',.4+.6*li):mix(m.d.length===7?m.d:'#334466',m.c,.4+.6*li),st:badc?'#ff3b2b':'#fff'})}
+ }
+ arr.sort((a,b)=>b.dep-a.dep);x.globalAlpha=.62;
+ for(const p of arr){x.beginPath();p.pv.forEach((q,i)=>i?x.lineTo(q[0],q[1]):x.moveTo(q[0],q[1]));x.closePath();x.fillStyle=p.col;x.fill();x.strokeStyle=p.st;x.lineWidth=1.5*d;x.stroke()}
+ x.globalAlpha=1;
+}
+function mix(dk,c,t){const a=parseInt(dk.slice(1),16),b=parseInt(c.slice(1),16);const f=()=>{const r=Math.round((a>>16&255)*(1-t)+(b>>16&255)*t),g=Math.round((a>>8&255)*(1-t)+(b>>8&255)*t),bl=Math.round((a&255)*(1-t)+(b&255)*t);return [r,g,bl]};const [r,g,bl]=f();return 'rgb('+r+','+g+','+bl+')'}
 
 /* ============ MẶT CẮT ============ */
 const eC=document.getElementById('elev'), ex=eC.getContext('2d');
@@ -616,10 +697,10 @@ function refreshIssues(){
  $('issues').innerHTML=res.length?res.slice(0,60).map((r,i)=>`<div class="iss ${r.lv}" data-i="${i}">${esc(r.msg)}</div>`).join('')+(res.length>60?`<div class="hint">... và ${res.length-60} mục nữa</div>`:''):'<div class="hint">Chưa có khối nào.</div>';
  stats(validate_cache);
 }
-function refreshAll(){ refreshMeta(); refreshInspector(); refreshIssues(); $('yIn').value=view.layer;$('pLayer').textContent=view.layer;
+function refreshAll(){ refreshMeta(); refreshInspector(); refreshIssues(); $('yIn').value=view.layer;{const pl=$('pLayer');if(pl)pl.textContent=view.layer}
  const hs=lv().blocks.filter(b=>bb(b)[2]<=view.layer+EPS&&bb(b)[3]>view.layer+EPS).length; $('yInfo').textContent=`${hs} khối cắt qua tầng này`;
  save(); redraw(); }
-let rq=0; function redraw(){if(rq)return;rq=requestAnimationFrame(()=>{rq=0;drawPlan();draw3D();drawElev()})}
+let rq=0; function redraw(){if(rq)return;rq=requestAnimationFrame(()=>{rq=0;if(view.mode==='3d')drawBig();else{drawPlan();draw3D()}drawElev()})}
 
 /* ============ TƯƠNG TÁC ============ */
 function cellOf(e){
@@ -706,7 +787,7 @@ document.addEventListener('keydown',e=>{
  else if(k==='['){setLayer(view.layer-1)}else if(k===']'){setLayer(view.layer+1)}
  else if(k==='Delete'||k==='Backspace'){deleteSel()}
  else if(k==='d'||k==='D'){duplicateSel()}
- else if(k==='Escape'){view.selected.clear();view.drag=null;refreshInspector();redraw()}
+ else if(k==='Escape'){view.a3=null;view.selected.clear();view.drag=null;refreshInspector();redraw()}
  else if(view.selected.size&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','PageUp','PageDown'].includes(k)){
   e.preventDefault(); const dx=k==='ArrowLeft'?-1:k==='ArrowRight'?1:0, dz=k==='ArrowUp'?1:k==='ArrowDown'?-1:0, dy=k==='PageUp'?1:k==='PageDown'?-1:0;
   snapshot(); if(!moveSel(dx,dz,dy))undoStack.pop(); refreshAll()
@@ -723,7 +804,7 @@ $('syms').onclick=e=>{const b=e.target.closest('button');if(!b)return;view.sym=b
 $('yUp').onclick=()=>setLayer(view.layer+1);$('yDn').onclick=()=>setLayer(view.layer-1);$('yIn').onchange=e=>setLayer(+e.target.value||0);
 $('oBelow').onchange=e=>{view.showBelow=e.target.checked;redraw()};$('oAbove').onchange=e=>{view.showAbove=e.target.checked;redraw()};
 $('oSpin').onchange=e=>{view.spin=e.target.checked;view.spinAng=0};$('oBots').onchange=e=>{view.showBot=e.target.checked;redraw()};
-$('bFit').onclick=()=>{view.sx=0;view.sy=0;const r=planC.getBoundingClientRect();view.scale=Math.max(12,Math.min(80,Math.min(r.width,r.height)/(lv().table.dia/lv().table.u+3)));redraw()};
+$('bFit').onclick=()=>{view.z3=1;view.px3=0;view.py3=0;view.sx=0;view.sy=0;const r=planC.getBoundingClientRect();view.scale=Math.max(12,Math.min(80,Math.min(r.width,r.height)/(lv().table.dia/lv().table.u+3)));redraw()};
 $('eFront').onclick=()=>{view.elev='front';$('eFront').classList.add('on');$('eSide').classList.remove('on');redraw()};
 $('eSide').onclick=()=>{view.elev='side';$('eSide').classList.add('on');$('eFront').classList.remove('on');redraw()};
 $('issues').onclick=e=>{const d=e.target.closest('.iss');if(!d)return;const r=validate_cache.res[+d.dataset.i];if(r&&r.ids.length){view.selected=new Set(r.ids);const f=lv().blocks.find(b=>b.id===r.ids[0])||lv().bots.find(b=>b.id===r.ids[0]);if(f){view.layer=f.y;view.tool='select';refreshPalette()}refreshAll()}};
@@ -809,6 +890,61 @@ $('bTpl').onclick=()=>{
 /* ============ KHỞI ĐỘNG ============ */
 load(); buildPalette(); refreshPalette(); updUndo();
 view.showBot=$('oBots').checked;
+function setMode(m){
+ view.mode=m;view.a3=null;hover3=null;
+ planC.style.display=m==='plan'?'block':'none';cB.style.display=m==='3d'?'block':'none';
+ $('wrap3d').style.display=m==='plan'?'block':'none';
+ $('mode3d').classList.toggle('on',m==='3d');$('modePlan').classList.toggle('on',m==='plan');
+ $('paneT').innerHTML=m==='3d'?'3D: <b>click trái</b> đặt khối sát mặt đang trỏ · <b>click phải</b> xoá · kéo để xoay · Shift+kéo hoặc chuột giữa để dịch · lăn để zoom · dầm, sàn, tường: click điểm đầu rồi click điểm cuối (Esc huỷ)':'MẶT BẰNG tầng <span id="pLayer">'+view.layer+'</span> · camera ở dưới · x sang phải, z lên trên';
+ redraw();
+}
+$('mode3d').onclick=()=>setMode('3d');$('modePlan').onclick=()=>setMode('plan');
+// --- thao tác trong khung 3D ---
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+let g3=null;
+cB.addEventListener('contextmenu',e=>e.preventDefault());
+cB.addEventListener('pointerdown',e=>{try{cB.setPointerCapture(e.pointerId)}catch(_){}g3={x:e.clientX,y:e.clientY,btn:e.button,a:view.ang,p:view.pit,px:view.px3,py:view.py3,moved:false,shift:e.shiftKey,alt:e.altKey}});
+cB.addEventListener('pointermove',e=>{
+ if(g3){const dx=e.clientX-g3.x,dy=e.clientY-g3.y;if(!g3.moved&&Math.hypot(dx,dy)>5)g3.moved=true;
+  if(g3.moved){if(g3.btn===1||g3.shift){view.px3=g3.px+dx;view.py3=g3.py+dy}else{view.ang=g3.a+dx*.008;view.pit=clamp(g3.p+dy*.006,.12,1.45)}hover3=null;redraw()}
+  return}
+ const hit=pick3D(e);
+ if(view.a3){const gp=groundPoint(e,view.a3.y);hover3={t:target3D(hit),hit,plane:gp?{cx:Math.round(gp[0]),cz:Math.round(gp[2])}:null}}
+ else hover3={t:target3D(hit),hit};
+ redraw();
+});
+cB.addEventListener('pointerleave',()=>{if(!g3){hover3=null;redraw()}});
+cB.addEventListener('pointerup',e=>{const g=g3;g3=null;if(g&&!g.moved)click3D(e,g.btn,g.alt)});
+cB.addEventListener('wheel',e=>{e.preventDefault();view.z3=clamp(view.z3*(e.deltaY<0?1.1:1/1.1),.4,4);redraw()},{passive:false});
+function click3D(e,btn,alt){
+ const hit=pick3D(e); const t=view.tool; const L=lv();
+ if(btn===2||(btn===0&&t==='erase')){
+  if(!hit)return; const ow=hit.owner;
+  if(ow.kind==='block'){snapshot();L.blocks=L.blocks.filter(b=>b.id!==ow.id);view.selected.delete(ow.id);refreshAll()}
+  else if(ow.kind==='bot'){snapshot();L.bots=L.bots.filter(b=>b.id!==ow.id);view.selected.delete(ow.id);refreshAll()}
+  return;
+ }
+ if(btn!==0)return;
+ if(alt){const b=hit&&hit.owner.kind==='block'&&L.blocks.find(q=>q.id===hit.owner.id);if(b){view.mat=b.t;view.n=b.n;view.o=b.o;refreshPalette();toast('Đã lấy mẫu '+MAT[b.t].name)}return}
+ if(t==='select'){
+  if(hit&&hit.owner.id!=null){if(e.shiftKey){view.selected.has(hit.owner.id)?view.selected.delete(hit.owner.id):view.selected.add(hit.owner.id)}else{view.selected.clear();view.selected.add(hit.owner.id)}}
+  else if(!e.shiftKey)view.selected.clear();
+  refreshInspector();redraw();return;
+ }
+ if(view.a3){
+  const gp=groundPoint(e,view.a3.y);if(!gp)return;const a=view.a3;const x1=Math.round(gp[0]),z1=Math.round(gp[2]);
+  view.layer=a.y;const list=t==='beam'?beamBlocks(a.x0,a.z0,x1,z1):t==='slab'?slabBlocks(a.x0,a.z0,x1,z1):rowBlocks(a.x0,a.z0,x1,z1);
+  const r=tryAdd(list);view.a3=null;if(!r.added)toast('Bị chồng khối khác');else if(r.skipped)toast(r.skipped+' khối bị chồng nên bỏ qua');refreshAll();return;
+ }
+ const tg=target3D(hit); if(!tg)return;
+ if(t==='bot'){if(tg.top){view.layer=tg.y;addBot(snap(tg.px,true),snap(tg.pz,true));refreshAll()}else toast('Bot chỉ đứng được trên mặt trên của khối hoặc mặt bàn');return}
+ view.layer=tg.y;
+ if(t==='place'){const r=tryAdd([curBlock(tg.cx,tg.cz)]);if(!r.added)toast('Bị chồng khối khác')}
+ else if(t==='pillar'){const r=tryAdd(pillarBlocks(tg.cx,tg.cz));if(!r.added)toast('Bị chồng khối khác')}
+ else if(['beam','slab','row'].includes(t)){view.a3={x0:tg.cx,z0:tg.cz,y:tg.y};toast('Click điểm cuối');redraw();return}
+ refreshAll();
+}
+setMode('3d');
 new ResizeObserver(()=>redraw()).observe(planC.parentElement);
 new ResizeObserver(()=>redraw()).observe(c3.parentElement);
 // kéo xoay 3D
@@ -816,7 +952,7 @@ let d3=null;c3.addEventListener('pointerdown',e=>d3={x:e.clientX,y:e.clientY,a:v
 window.addEventListener('pointermove',e=>{if(!d3)return;view.ang=d3.a+(e.clientX-d3.x)*.01;view.pit=Math.max(.15,Math.min(1.35,d3.p+(e.clientY-d3.y)*.008));redraw()});
 window.addEventListener('pointerup',()=>d3=null);
 view.spinAng=0;let last=performance.now();
-(function loop(t){const dt=(t-last)/1000;last=t;if(view.spin&&lv()){view.spinAng+=lv().table.rot*Math.PI/180*dt*3;draw3D()}requestAnimationFrame(loop)})(performance.now());
+(function loop(t){const dt=(t-last)/1000;last=t;if(view.spin&&lv()){view.spinAng+=lv().table.rot*Math.PI/180*dt*3;if(view.mode==='3d')drawBig();else draw3D()}requestAnimationFrame(loop)})(performance.now());
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',redraw);
 refreshAll(); setTimeout(()=>$('bFit').click(),50);
 window.__sf={state,view,validate,bb};
