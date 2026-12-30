@@ -79,6 +79,7 @@ dialog textarea{width:100%;height:340px;font:12px/1.4 monospace;background:var(-
  <span style="flex:1"></span>
  <button id="bUndo" title="Ctrl+Z">↶ Hoàn tác</button>
  <button id="bRedo" title="Ctrl+Y">↷ Làm lại</button>
+ <button id="bSave" title="Ctrl+S: lưu tất cả level trên web (trình duyệt này)">Lưu level</button>
  <button id="bTpl">Mẫu</button>
  <button id="bSamples" title="Thêm lại 8 màn B01–B08 đang có trong game (có bot) để dựng tiếp">Màn mẫu B01–B08</button>
  <button id="bImp">Nhập JSON</button>
@@ -231,7 +232,13 @@ const discFor=t=>Math.ceil((Math.hypot(t.gw,t.gd)*t.u+0.2)*20)/20;
 // mép lưới theo ô (tâm ô là số nguyên; lưới chẵn lệch nửa ô sang trái/gần camera)
 function gridEdges(t){const x0=-Math.floor(t.gw/2)-.5,z0=-Math.floor(t.gd/2)-.5;return [x0,x0+t.gw,z0,z0+t.gd]}
 function inGrid(L,a){const [x0,x1,z0,z1]=gridEdges(L.table);return a[0]>=x0-1e-4&&a[1]<=x1+1e-4&&a[4]>=z0-1e-4&&a[5]<=z1+1e-4}
-function save(){ try{localStorage.setItem(KEY,JSON.stringify({levels:state.levels,cur:state.cur,nextId,samples:SAMPLES_VER}))}catch(e){} }
+let savedLevels='';
+const levelsKey=()=>JSON.stringify(state.levels);
+function save(){ try{localStorage.setItem(KEY,JSON.stringify({levels:state.levels,cur:state.cur,nextId,samples:SAMPLES_VER}));savedLevels=levelsKey();markDirty();return true}catch(e){return false} }
+function isDirty(){return levelsKey()!==savedLevels}
+function markDirty(){const b=$('bSave');if(!b)return;const d=isDirty();b.textContent=d?'Lưu level •':'Đã lưu';b.classList.toggle('on',d)}
+function saveNow(){if(save())toast('Đã lưu '+state.levels.length+' level trên web');else alert('Không lưu được: bộ nhớ trình duyệt bị chặn hoặc đầy')}
+window.addEventListener('beforeunload',e=>{if(isDirty()){e.preventDefault();e.returnValue=''}});
 function addSamples(){let first=null;for(const s of SAMPLES){const l=fixTable(JSON.parse(JSON.stringify(s)));l.id='L'+Date.now()+Math.floor(Math.random()*1e6);for(const b of l.blocks)b.id=uid();for(const b of l.bots)b.id=uid();state.levels.push(l);if(!first)first=l}return first}
 function load(){
  try{const s=JSON.parse(localStorage.getItem(KEY)||'null'); if(s&&s.levels&&s.levels.length){state.levels=s.levels.map(fixTable);state.cur=s.cur;nextId=s.nextId||1; if(!(s.samples>=SAMPLES_VER)){const f=addSamples();state.cur=f.id} if(!lv())state.cur=state.levels[0].id; return}}catch(e){}
@@ -717,7 +724,7 @@ function refreshIssues(){
 }
 function refreshAll(){ refreshMeta(); refreshInspector(); refreshIssues(); $('yIn').value=view.layer;{const pl=$('pLayer');if(pl)pl.textContent=view.layer}
  const hs=lv().blocks.filter(b=>bb(b)[2]<=view.layer+EPS&&bb(b)[3]>view.layer+EPS).length; $('yInfo').textContent=`${hs} khối cắt qua tầng này`;
- save(); redraw(); }
+ markDirty(); redraw(); }
 let rq=0; function redraw(){if(rq)return;rq=requestAnimationFrame(()=>{rq=0;if(view.mode==='3d')drawBig();else{drawPlan();draw3D()}drawElev()})}
 
 /* ============ TƯƠNG TÁC ============ */
@@ -798,7 +805,7 @@ function deleteSel(){ if(!view.selected.size)return;snapshot();const L=lv();L.bl
 document.addEventListener('keydown',e=>{
  const tag=(e.target.tagName||'').toLowerCase(); if(tag==='input'||tag==='textarea'||tag==='select')return;
  if(e.code==='Space'){spaceDown=true;e.preventDefault();return}
- if(e.ctrlKey||e.metaKey){if(e.key==='z'){e.preventDefault();undo()}else if(e.key==='y'||(e.shiftKey&&e.key==='Z')){e.preventDefault();redo()}return}
+ if(e.ctrlKey||e.metaKey){if(e.key==='s'||e.key==='S'){e.preventDefault();saveNow()}else if(e.key==='z'){e.preventDefault();undo()}else if(e.key==='y'||(e.shiftKey&&e.key==='Z')){e.preventDefault();redo()}return}
  const k=e.key;
  if(k>='1'&&k<='8'){view.tool=TOOLS[+k-1][0];refreshPalette();redraw()}
  else if(k==='r'||k==='R'){const order=['V','X','Z'];view.o=order[(order.indexOf(view.o)+1)%3];refreshPalette();redraw()}
@@ -854,7 +861,8 @@ $('dApply').onclick=()=>{
   if(!n)throw new Error('không có level hợp lệ');dlg.close();refreshAll();$('bFit').click();toast('Đã nhập '+n+' level')}
  catch(e){alert('JSON không hợp lệ: '+e.message)}
 };
-$('bExp').onclick=()=>{const L=lv();openDlg('Xuất JSON','Lưu lại hoặc gửi cho người khác. "Nhập JSON" đọc lại được. Tọa độ tính theo ô: x sang phải, z hướng ra xa camera, y là tầng (0 = mặt bàn).',JSON.stringify({format:'sf-level-tool',version:1,...L,blocks:L.blocks.map(({id,...r})=>r),bots:L.bots.map(({id,...r})=>r)},null,1),'export',slug(L.name)+'.json')};
+$('bExp').onclick=()=>{const L=lv();const txt=JSON.stringify({format:'sf-level-tool',version:1,...L,blocks:L.blocks.map(({id,...r})=>r),bots:L.bots.map(({id,...r})=>r)},null,1);const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'application/json'}));a.download=slug(L.name)+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);toast('Đã tải về '+a.download+' ('+L.blocks.length+' khối, '+L.bots.length+' bot)')};
+$('bSave').onclick=saveNow;
 $('bImp').onclick=()=>openDlg('Nhập JSON','Dán JSON của một level (hoặc {"levels":[...]}) rồi bấm "Nhập vào tool".','','import');
 function slug(s){return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'')||'level'}
 function f2(v){return (Math.round(v*100)/100).toString().replace(/^(-?\d+)$/,'$1')+(Number.isInteger(v)?'':'')}
@@ -910,7 +918,7 @@ $('bTpl').onclick=()=>{
  state.levels.push(l);state.cur=l.id;undoStack.length=redoStack.length=0;updUndo();refreshAll();$('bFit').click()};
 
 /* ============ KHỞI ĐỘNG ============ */
-load(); buildPalette(); refreshPalette(); updUndo();
+load(); save(); buildPalette(); refreshPalette(); updUndo();
 view.showBot=$('oBots').checked;
 function setMode(m){
  view.mode=m;view.a3=null;hover3=null;
