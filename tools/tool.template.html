@@ -56,6 +56,17 @@ h4:first-child{margin-top:0;border:0;padding:0}
 .stat{display:grid;grid-template-columns:1fr auto;gap:2px 10px;font-size:13px}
 .stat b{text-align:right}
 dialog{border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);width:min(760px,94vw);padding:16px}
+#lvDlg{width:min(1180px,96vw);max-height:92vh}
+#lvGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;max-height:62vh;overflow:auto;padding:2px}
+.lvc{border:1px solid var(--line);border-radius:12px;padding:8px;background:var(--bg);display:flex;flex-direction:column;gap:5px}
+.lvc.cur{outline:2px solid var(--sea)}
+.lvc.bad{border-color:var(--err)}
+.lvc canvas{width:100%;height:150px;background:var(--cv);border-radius:8px;cursor:pointer}
+.lvc .row{display:flex;gap:6px;align-items:center}
+.lvc .no{width:58px;font:800 16px 'Baloo 2'}
+.lvc .nm{font-weight:800;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lvc .meta{font-size:12px;color:var(--mute)}
+.lvc .err{font-size:12px;color:var(--err)}
 dialog::backdrop{background:rgba(0,0,0,.45)}
 dialog textarea{width:100%;height:340px;font:12px/1.4 monospace;background:var(--code);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px}
 #toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#1b2633;color:#fff;padding:8px 16px;border-radius:999px;font-weight:700;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20}
@@ -83,7 +94,9 @@ dialog textarea{width:100%;height:340px;font:12px/1.4 monospace;background:var(-
  <button id="bTpl">Mẫu</button>
  <button id="bSamples" title="Thêm lại 8 màn B01–B08 đang có trong game (có bot) để dựng tiếp">Màn mẫu B01–B08</button>
  <button id="bImp">Nhập JSON</button>
+ <button id="bList" title="Xem thứ tự các màn, số màn, kiểm tra trùng / thiếu số">Danh sách màn</button>
  <button id="bExp">Xuất JSON</button>
+ <button id="bExpAll" title="Tải một file chứa mọi màn đã có số màn, đúng thứ tự, để đồng bộ vào Unity">Xuất tất cả</button>
  <button id="bCs">Xuất code C#</button>
 </div>
 <div class="app">
@@ -136,6 +149,8 @@ dialog textarea{width:100%;height:340px;font:12px/1.4 monospace;background:var(-
    <div class="view"><canvas id="elev"></canvas><div class="pane-title"><button id="eFront" class="on" style="padding:0 6px">Mặt trước</button> <button id="eSide" style="padding:0 6px">Mặt bên</button></div></div>
    <div>
     <h4>Level</h4>
+    <label class="f">Số màn trong game (0 = chưa xếp)<input id="mNo" type="number" min="0" max="9999" step="1"></label>
+    <p class="hint" id="mNoInfo"></p>
     <label class="f">Số lượt bắn<input id="mAmmo" type="number" min="1" max="99"></label>
     <label class="f">Lượt hồi sinh<input id="mRevive" type="number" min="0" max="20"></label>
     <label class="f">Thưởng coin<input id="mCoin" type="number" min="0"></label>
@@ -163,6 +178,17 @@ dialog textarea{width:100%;height:340px;font:12px/1.4 monospace;background:var(-
  </div>
 </div>
 
+<dialog id="lvDlg">
+ <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
+  <h3 style="margin:0;font:800 20px 'Baloo 2'">Danh sách màn</h3>
+  <span id="lvSum" class="hint" style="flex:1"></span>
+  <button id="lvRenum" title="Đánh lại số 1, 2, 3… theo thứ tự đang hiện (màn chưa xếp giữ 0)">Đánh số liền 1…N</button>
+  <button id="lvExpAll">Xuất tất cả</button>
+  <button id="lvClose">Đóng</button>
+ </div>
+ <div id="lvIssues"></div>
+ <div id="lvGrid"></div>
+</dialog>
 <dialog id="dlg">
  <h3 id="dTitle" style="margin:0 0 8px;font:800 20px 'Baloo 2'"></h3>
  <p class="hint" id="dHint"></p>
@@ -212,7 +238,7 @@ const TOOLS = [
 const DIFFS=['Easy','Normal','Hard','SuperHard'];
 const KEY='sf-level-tool-v1';
 const SAMPLES={{SAMPLES}};
-const SAMPLES_VER=1;
+const SAMPLES_VER=2;
 
 let state = {levels:[], cur:null};
 let nextId = 1;
@@ -220,12 +246,12 @@ const view = {tool:'place', mat:'Stone_Square', n:1, o:'V', sym:'none', layer:0,
 const undoStack=[], redoStack=[];
 
 function newLevel(name){
- return {id:'L'+Date.now()+Math.floor(Math.random()*999), name:name||'Level mới', ammo:20, reviveAmmo:5, coin:25, diff:'Normal', botLimit:0,
+ return {id:'L'+Date.now()+Math.floor(Math.random()*999), name:name||'Level mới', levelNo:0, ammo:20, reviveAmmo:5, coin:25, diff:'Normal', botLimit:0,
   table:{dia:8.568,u:0.6272,rot:12,gw:13,gd:13,back:0}, blocks:[], bots:[]};
 }
 const lv=()=>state.levels.find(l=>l.id===state.cur);
 // level cũ chưa có lưới: lấy theo đĩa (số ô lẻ lọt trong đường kính)
-function fixTable(L){const t=L.table;if(!(t.gw>0)){const n=Math.max(1,Math.floor(t.dia/t.u));t.gw=t.gd=n%2?n:n-1}if(t.back==null)t.back=0;return L}
+function fixTable(L){if(!(L.levelNo>=0))L.levelNo=0;const t=L.table;if(!(t.gw>0)){const n=Math.max(1,Math.floor(t.dia/t.u));t.gw=t.gd=n%2?n:n-1}if(t.back==null)t.back=0;return L}
 // cỡ map lấy từ 1000 màn Smash Fest: ô gốc 1 m, bàn chữ nhật ôm đúng công trình (rộng trung vị 8, sâu 4, cao 9; lớn nhất 11 × 10, cao 13)
 const SIZE_PRESETS={cur:{u:.6272,gw:13,gd:13,back:0,dia:8.568},s:{u:1,gw:7,gd:3,back:0},m:{u:1,gw:9,gd:5,back:0},l:{u:1,gw:9,gd:7,back:2},xl:{u:1,gw:11,gd:7,back:5}};
 const discFor=t=>Math.ceil((Math.hypot(t.gw,t.gd)*t.u+0.2)*20)/20;
@@ -239,9 +265,9 @@ function isDirty(){return levelsKey()!==savedLevels}
 function markDirty(){const b=$('bSave');if(!b)return;const d=isDirty();b.textContent=d?'Lưu level •':'Đã lưu';b.classList.toggle('on',d)}
 function saveNow(){if(save())toast('Đã lưu '+state.levels.length+' level trên web');else alert('Không lưu được: bộ nhớ trình duyệt bị chặn hoặc đầy')}
 window.addEventListener('beforeunload',e=>{if(isDirty()){e.preventDefault();e.returnValue=''}});
-function addSamples(){let first=null;for(const s of SAMPLES){const l=fixTable(JSON.parse(JSON.stringify(s)));l.id='L'+Date.now()+Math.floor(Math.random()*1e6);for(const b of l.blocks)b.id=uid();for(const b of l.bots)b.id=uid();state.levels.push(l);if(!first)first=l}return first}
+function addSamples(){let first=null,i=0;for(const s of SAMPLES){i++;const sid='sample-'+s.name.split(' ')[0];if(state.levels.some(l=>l.id===sid))continue;const old=state.levels.find(l=>l.name===s.name&&!String(l.id).startsWith('sample-'));if(old){old.id=sid;if(!(old.levelNo>0)&&!state.levels.some(o=>o.levelNo===i))old.levelNo=i;continue}const l=fixTable(JSON.parse(JSON.stringify(s)));l.id=sid;if(!state.levels.some(o=>o.levelNo===i))l.levelNo=i;for(const b of l.blocks)b.id=uid();for(const b of l.bots)b.id=uid();state.levels.push(l);if(!first)first=l}return first}
 function load(){
- try{const s=JSON.parse(localStorage.getItem(KEY)||'null'); if(s&&s.levels&&s.levels.length){state.levels=s.levels.map(fixTable);state.cur=s.cur;nextId=s.nextId||1; if(!(s.samples>=SAMPLES_VER)){const f=addSamples();state.cur=f.id} if(!lv())state.cur=state.levels[0].id; return}}catch(e){}
+ try{const s=JSON.parse(localStorage.getItem(KEY)||'null'); if(s&&s.levels&&s.levels.length){state.levels=s.levels.map(fixTable);state.cur=s.cur;nextId=s.nextId||1; if(!(s.samples>=SAMPLES_VER)){const f=addSamples();if(f)state.cur=f.id} if(!lv())state.cur=state.levels[0].id; return}}catch(e){}
  state.levels=[]; state.cur=addSamples().id;
 }
 function uid(){return nextId++}
@@ -356,6 +382,7 @@ function blocksAtCell(cx,cz,layer){
 }
 
 /* ============ KIỂM TRA ============ */
+function validateLevel(L){const c=state.cur;state.cur=L.id;try{return validate().res}finally{state.cur=c}}
 function validate(){
  const L=lv(), res=[]; const bl=L.blocks;
  const R=L.table.dia/2/L.table.u; const boxes=new Map(bl.map(b=>[b.id,bb(b)]));
@@ -714,7 +741,8 @@ function refreshMeta(){
  const L=lv(); lvName.value=L.name; $('mAmmo').value=L.ammo;$('mRevive').value=L.reviveAmmo;$('mCoin').value=L.coin;$('mDiff').value=L.diff;$('mBotLimit').value=L.botLimit;
  fixTable(L);$('tDia').value=L.table.dia;$('tU').value=L.table.u;$('tRot').value=L.table.rot;$('tGW').value=L.table.gw;$('tGD').value=L.table.gd;$('tBack').value=L.table.back;
  const R=L.table.dia/2/L.table.u, t=L.table; $('tInfo').textContent=`Lưới ${t.gw}×${t.gd} ô = ${(t.gw*t.u).toFixed(2)}×${(t.gd*t.u).toFixed(2)} m. Đĩa rộng ${(R*2).toFixed(1)} ô. blockScale ${(t.u/.7).toFixed(3)} (ô 0,7 m = 1). Game gốc: ô 1 m, lưới trung vị 8×4, cao 9 tầng; to nhất 11×10, cao 13. Gói B: đĩa 8,57 m, ô 0,627 m.`;
- lvSel.innerHTML=state.levels.map(l=>`<option value="${l.id}" ${l.id===state.cur?'selected':''}>${esc(l.name)} (${l.blocks.length} khối, ${l.bots.length} bot)</option>`).join('');
+ lvSel.innerHTML=sortedLevels().map(l=>`<option value="${l.id}" ${l.id===state.cur?'selected':''}>${l.levelNo>0?'#'+l.levelNo+' ':'(chưa xếp) '}${esc(l.name)} (${l.blocks.length} khối, ${l.bots.length} bot)</option>`).join('');
+ $('mNo').value=L.levelNo;const dup=state.levels.filter(o=>o!==L&&L.levelNo>0&&o.levelNo===L.levelNo);$('mNoInfo').textContent=L.levelNo>0?(dup.length?'Trùng số với: '+dup.map(o=>o.name).join(', '):'Màn '+L.levelNo+' trong game.'):'Chưa xếp: không có trong Xuất tất cả.';$('mNoInfo').style.color=dup.length?'var(--err)':'';
 }
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function refreshIssues(){
@@ -837,7 +865,7 @@ $('issues').onclick=e=>{const d=e.target.closest('.iss');if(!d)return;const r=va
 // meta
 const bind=(id,fn)=>$(id).addEventListener('change',e=>{fn(e.target);refreshAll()});
 bind('mAmmo',t=>lv().ammo=Math.max(1,+t.value||1));bind('mRevive',t=>lv().reviveAmmo=Math.max(0,+t.value||0));bind('mCoin',t=>lv().coin=Math.max(0,+t.value||0));
-bind('mDiff',t=>lv().diff=t.value);bind('mBotLimit',t=>lv().botLimit=Math.max(0,+t.value||0));
+bind('mNo',t=>lv().levelNo=Math.max(0,Math.round(+t.value)||0));bind('mDiff',t=>lv().diff=t.value);bind('mBotLimit',t=>lv().botLimit=Math.max(0,+t.value||0));
 bind('tDia',t=>lv().table.dia=Math.max(3,+t.value||8.568));
 bind('tGW',t=>lv().table.gw=Math.max(1,Math.round(+t.value)||13));bind('tGD',t=>lv().table.gd=Math.max(1,Math.round(+t.value)||13));bind('tBack',t=>lv().table.back=+t.value||0);
 $('tFitDisc').onclick=()=>{const t=lv().table;t.dia=discFor(t);refreshAll();toast('Đĩa '+t.dia+' m')};
@@ -845,7 +873,7 @@ $('tPreset').onchange=e=>{const p=SIZE_PRESETS[e.target.value];e.target.value=''
 lvName.addEventListener('change',()=>{lv().name=lvName.value||'Level';refreshAll()});
 lvSel.onchange=()=>{state.cur=lvSel.value;undoStack.length=redoStack.length=0;view.selected.clear();updUndo();refreshAll();$('bFit').click()};
 $('bNew').onclick=()=>{const l=newLevel('Level '+(state.levels.length+1));state.levels.push(l);state.cur=l.id;undoStack.length=0;redoStack.length=0;updUndo();refreshAll();$('bFit').click()};
-$('bDup').onclick=()=>{const l=JSON.parse(JSON.stringify(lv()));l.id='L'+Date.now();l.name+=' (bản sao)';state.levels.push(l);state.cur=l.id;refreshAll()};
+$('bDup').onclick=()=>{const l=JSON.parse(JSON.stringify(lv()));l.id='L'+Date.now();l.name+=' (bản sao)';l.levelNo=0;state.levels.push(l);state.cur=l.id;refreshAll()};
 $('bDel').onclick=()=>{if(state.levels.length<2){toast('Phải còn ít nhất một level');return}if(!confirm('Xoá level "'+lv().name+'"?'))return;state.levels=state.levels.filter(l=>l.id!==state.cur);state.cur=state.levels[0].id;refreshAll()};
 bUndo.onclick=undo;bRedo.onclick=redo;
 
@@ -857,11 +885,42 @@ $('dCopy').onclick=async()=>{const t=$('dText');t.select();try{await navigator.c
 $('dSave').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([$('dText').value],{type:'text/plain'}));a.download=$('dSave').dataset.f;a.click()};
 $('dApply').onclick=()=>{
  try{const o=JSON.parse($('dText').value);const arr=o.levels||[o];let n=0;
-  for(const l of arr){if(!l.blocks||!l.bots||!l.table)continue;fixTable(l);l.id='L'+Date.now()+Math.floor(Math.random()*999);for(const b of l.blocks)b.id=uid();for(const b of l.bots)b.id=uid();state.levels.push(l);state.cur=l.id;n++}
+  for(const l of arr){if(!l.blocks||!l.bots||!l.table)continue;fixTable(l);if(!l.id||state.levels.some(o=>o.id===l.id))l.id='L'+Date.now()+Math.floor(Math.random()*999);for(const b of l.blocks)b.id=uid();for(const b of l.bots)b.id=uid();state.levels.push(l);state.cur=l.id;n++}
   if(!n)throw new Error('không có level hợp lệ');dlg.close();refreshAll();$('bFit').click();toast('Đã nhập '+n+' level')}
  catch(e){alert('JSON không hợp lệ: '+e.message)}
 };
-$('bExp').onclick=()=>{const L=lv();const txt=JSON.stringify({format:'sf-level-tool',version:1,...L,blocks:L.blocks.map(({id,...r})=>r),bots:L.bots.map(({id,...r})=>r)},null,1);const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'application/json'}));a.download=slug(L.name)+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);toast('Đã tải về '+a.download+' ('+L.blocks.length+' khối, '+L.bots.length+' bot)')};
+const levelOut=L=>({format:'sf-level-tool',version:2,...L,blocks:L.blocks.map(({id,...r})=>r),bots:L.bots.map(({id,...r})=>r)});
+function download(name,txt){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'application/json'}));a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+$('bExp').onclick=()=>{const L=lv();const name=slug(L.name)+'.json';download(name,JSON.stringify(levelOut(L),null,1));toast('Đã tải về '+name+(L.levelNo>0?' (màn '+L.levelNo+')':' (chưa xếp số màn)'))};
+function sortedLevels(){return state.levels.slice().sort((a,b)=>(a.levelNo>0?a.levelNo:1e9)-(b.levelNo>0?b.levelNo:1e9)||a.name.localeCompare(b.name))}
+function orderIssues(){const out=[];const by=new Map();for(const l of state.levels){if(l.levelNo>0){if(!by.has(l.levelNo))by.set(l.levelNo,[]);by.get(l.levelNo).push(l)}}
+ for(const[n,ls]of by)if(ls.length>1)out.push({lv:'err',msg:`Số màn ${n} bị trùng: ${ls.map(l=>l.name).join(', ')}`,ids:ls.map(l=>l.id)});
+ const max=Math.max(0,...by.keys());for(let n=1;n<=max;n++)if(!by.has(n))out.push({lv:'err',msg:`Thiếu màn số ${n}`,ids:[]});
+ const names=new Map();for(const l of state.levels){const k=slug(l.name);if(names.has(k))out.push({lv:'err',msg:`Hai màn trùng tên file "${k}": ${names.get(k).name} và ${l.name}`,ids:[l.id]});else names.set(k,l)}
+ for(const l of state.levels){if(l.levelNo>0&&!l.bots.length)out.push({lv:'warn',msg:`Màn ${l.levelNo} ${l.name}: không có bot`,ids:[l.id]})}
+ return out}
+function exportAll(){const ls=sortedLevels().filter(l=>l.levelNo>0);if(!ls.length){toast('Chưa màn nào có số màn');return}
+ const errs=orderIssues().filter(i=>i.lv==='err');if(errs.length&&!confirm('Danh sách còn lỗi:\n'+errs.map(e=>'• '+e.msg).join('\n')+'\n\nVẫn xuất?'))return;
+ download('danh_sach_man.json',JSON.stringify({format:'sf-level-pack',version:2,levels:ls.map(levelOut)}));toast('Đã tải danh_sach_man.json: '+ls.length+' màn')}
+$('bExpAll').onclick=exportAll;$('lvExpAll').onclick=exportAll;
+function thumb(cv,L){const r=cv.getBoundingClientRect(),dpr=devicePixelRatio||1;cv.width=Math.max(1,r.width*dpr);cv.height=Math.max(1,r.height*dpr);const g=cv.getContext('2d');g.clearRect(0,0,cv.width,cv.height);
+ const bs=L.blocks.map(b=>({b,a:bb(b)}));if(!bs.length)return;let x0=1e9,x1=-1e9,y1=1;for(const{a}of bs){x0=Math.min(x0,a[0]);x1=Math.max(x1,a[1]);y1=Math.max(y1,a[3])}for(const t of L.bots){x0=Math.min(x0,t.x-.5);x1=Math.max(x1,t.x+.5);y1=Math.max(y1,t.y+1.6)}
+ const pad=8*dpr,sc=Math.min((cv.width-2*pad)/(x1-x0),(cv.height-2*pad)/y1),ox=(cv.width-(x1-x0)*sc)/2-x0*sc,oy=cv.height-pad;
+ g.fillStyle='rgba(120,120,120,.35)';g.fillRect(ox+x0*sc-4,oy,(x1-x0)*sc+8,3*dpr);
+ bs.sort((p,q)=>q.a[5]-p.a[5]);for(const{b,a}of bs){const m=MAT[b.t]||{c:'#999',d:'#333'};g.fillStyle=m.c;g.strokeStyle=m.d;g.lineWidth=dpr;const X=ox+a[0]*sc,Y=oy-a[3]*sc,W=(a[1]-a[0])*sc,H=(a[3]-a[2])*sc;g.fillRect(X,Y,W,H);g.strokeRect(X+.5,Y+.5,W-1,H-1)}
+ for(const t of L.bots){g.fillStyle='#f6d44a';g.strokeStyle='#8a5a00';g.beginPath();g.arc(ox+t.x*sc,oy-(t.y+.55)*sc,Math.max(3*dpr,.5*sc),0,7);g.fill();g.stroke()}}
+function openList(){const iss=orderIssues(),bad=new Set(iss.filter(i=>i.lv==='err').flatMap(i=>i.ids));const ls=sortedLevels();const n=ls.filter(l=>l.levelNo>0).length;
+ $('lvSum').textContent=`${n} màn đã xếp, ${ls.length-n} chưa xếp. Số màn = thứ tự trong game. Bấm hình để mở màn.`;
+ $('lvIssues').innerHTML=iss.length?iss.map(i=>`<div class="iss ${i.lv}">${esc(i.msg)}</div>`).join(''):'<div class="iss ok">Thứ tự hợp lệ: không trùng, không thiếu số.</div>';
+ $('lvGrid').innerHTML=ls.map((l,k)=>`<div class="lvc ${l.id===state.cur?'cur':''} ${bad.has(l.id)?'bad':''}" data-id="${l.id}"><div class="row"><input class="no" type="number" min="0" value="${l.levelNo}" title="Số màn (0 = chưa xếp)"><span class="nm" title="${esc(l.name)}">${esc(l.name)}</span><button data-mv="-1" title="Lên">↑</button><button data-mv="1" title="Xuống">↓</button></div><canvas></canvas><div class="meta">${l.blocks.length} khối · ${l.bots.length} bot · ${l.ammo} đạn · ${l.diff}</div>${validateLevel(l).filter(i=>i.lv==='err').slice(0,2).map(i=>`<div class="err">✗ ${esc(i.msg)}</div>`).join('')}</div>`).join('');
+ if(!$('lvDlg').open)$('lvDlg').showModal();
+ requestAnimationFrame(()=>{for(const c of $('lvGrid').querySelectorAll('.lvc'))thumb(c.querySelector('canvas'),state.levels.find(l=>l.id===c.dataset.id))})}
+$('bList').onclick=openList;$('lvClose').onclick=()=>$('lvDlg').close();
+$('lvGrid').addEventListener('change',e=>{if(!e.target.classList.contains('no'))return;const L=state.levels.find(l=>l.id===e.target.closest('.lvc').dataset.id);L.levelNo=Math.max(0,Math.round(+e.target.value)||0);refreshAll();openList()});
+$('lvGrid').addEventListener('click',e=>{const c=e.target.closest('.lvc');if(!c)return;const L=state.levels.find(l=>l.id===c.dataset.id);
+ if(e.target.dataset.mv){const ls=sortedLevels().filter(l=>l.levelNo>0);const i=ls.indexOf(L);const j=i+ +e.target.dataset.mv;if(i<0){toast('Màn chưa xếp: nhập số màn trước');return}if(j<0||j>=ls.length)return;[L.levelNo,ls[j].levelNo]=[ls[j].levelNo,L.levelNo];refreshAll();openList();return}
+ if(e.target.tagName==='CANVAS'){state.cur=L.id;undoStack.length=redoStack.length=0;view.selected.clear();updUndo();$('lvDlg').close();refreshAll();$('bFit').click()}});
+$('lvRenum').onclick=()=>{let n=0;for(const l of sortedLevels())if(l.levelNo>0)l.levelNo=++n;refreshAll();openList();toast('Đã đánh số 1…'+n)};
 $('bSave').onclick=saveNow;
 $('bImp').onclick=()=>openDlg('Nhập JSON','Dán JSON của một level (hoặc {"levels":[...]}) rồi bấm "Nhập vào tool".','','import');
 function slug(s){return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'')||'level'}
@@ -911,7 +970,7 @@ function templateRoom(L){
  bot(-1.5,0,-1.5,180);bot(1.5,0,1.5,180);bot(0,4,0,180);bot(-3,4,3,200);
  L.ammo=10;L.name='Phòng 6 cột';
 }
-$('bSamples').onclick=()=>{const f=addSamples();state.cur=f.id;undoStack.length=redoStack.length=0;updUndo();refreshAll();$('bFit').click();toast('Đã thêm 8 màn mẫu B01–B08')};
+$('bSamples').onclick=()=>{const f=addSamples();if(!f){toast('8 màn mẫu đã có đủ trong danh sách');return}state.cur=f.id;undoStack.length=redoStack.length=0;updUndo();refreshAll();$('bFit').click();toast('Đã thêm lại các màn mẫu còn thiếu')};
 $('bTpl').onclick=()=>{
  const l=newLevel('Mẫu');const pick=prompt('Chọn mẫu: 1 = Tháp khung, 2 = Phòng 6 cột, 3 = Bàn trống','1');if(!pick)return;
  if(pick==='1')templateTower(l);else if(pick==='2')templateRoom(l);else l.name='Bàn trống';
