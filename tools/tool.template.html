@@ -80,6 +80,7 @@ dialog textarea{width:100%;height:340px;font:12px/1.4 monospace;background:var(-
  <button id="bUndo" title="Ctrl+Z">↶ Hoàn tác</button>
  <button id="bRedo" title="Ctrl+Y">↷ Làm lại</button>
  <button id="bTpl">Mẫu</button>
+ <button id="bSamples" title="Thêm lại 8 màn B01–B08 đang có trong game (có bot) để dựng tiếp">Màn mẫu B01–B08</button>
  <button id="bImp">Nhập JSON</button>
  <button id="bExp">Xuất JSON</button>
  <button id="bCs">Xuất code C#</button>
@@ -140,9 +141,14 @@ dialog textarea{width:100%;height:340px;font:12px/1.4 monospace;background:var(-
     <label class="f">Độ khó<select id="mDiff"><option>Easy</option><option>Normal</option><option>Hard</option><option>SuperHard</option></select></label>
     <label class="f">Giới hạn bot (0 = tất cả)<input id="mBotLimit" type="number" min="0" max="40"></label>
     <h4>Bàn xoay</h4>
-    <label class="f">Đường kính bàn (m)<input id="tDia" type="number" min="3" max="20" step="0.05"></label>
+    <label class="f">Cỡ map<select id="tPreset"><option value="">Chọn mẫu cỡ…</option><option value="cur">Gói B hiện tại (ô 0,63 m, đĩa 8,57 m)</option><option value="s">Gốc nhỏ: 7×3 ô, cao ~6 (màn đầu)</option><option value="m">Gốc vừa: 9×5 ô, cao ~9 (trung vị)</option><option value="l">Gốc lớn: 9×7 ô, cao ~10 (90% màn)</option><option value="xl">Gốc to nhất: 11×7 ô, cao ~13, lùi bàn 5 m</option></select></label>
+    <label class="f">Lưới rộng X (ô)<input id="tGW" type="number" min="1" max="40" step="1"></label>
+    <label class="f">Lưới sâu Z (ô)<input id="tGD" type="number" min="1" max="40" step="1"></label>
+    <label class="f">Đường kính bàn (m)<input id="tDia" type="number" min="3" max="40" step="0.05"></label>
+    <button id="tFitDisc" title="Đặt đường kính đĩa vừa ôm hết lưới (đĩa xoay nên phải chứa 4 góc lưới)">Bàn ôm lưới</button>
     <label class="f">Cạnh 1 ô khối (m)<input id="tU" type="number" min="0.2" max="1.5" step="0.01"></label>
     <label class="f">Tốc độ xoay (°/s)<input id="tRot" type="number" min="-60" max="60" step="1"></label>
+    <label class="f">Lùi bàn ra sau (m)<input id="tBack" type="number" min="-5" max="15" step="0.25"></label>
     <p class="hint" id="tInfo"></p>
    </div>
    <div id="insp"></div>
@@ -204,6 +210,8 @@ const TOOLS = [
 ];
 const DIFFS=['Easy','Normal','Hard','SuperHard'];
 const KEY='sf-level-tool-v1';
+const SAMPLES={{SAMPLES}};
+const SAMPLES_VER=1;
 
 let state = {levels:[], cur:null};
 let nextId = 1;
@@ -212,13 +220,22 @@ const undoStack=[], redoStack=[];
 
 function newLevel(name){
  return {id:'L'+Date.now()+Math.floor(Math.random()*999), name:name||'Level mới', ammo:20, reviveAmmo:5, coin:25, diff:'Normal', botLimit:0,
-  table:{dia:8.568,u:0.6272,rot:12}, blocks:[], bots:[]};
+  table:{dia:8.568,u:0.6272,rot:12,gw:13,gd:13,back:0}, blocks:[], bots:[]};
 }
 const lv=()=>state.levels.find(l=>l.id===state.cur);
-function save(){ try{localStorage.setItem(KEY,JSON.stringify({levels:state.levels,cur:state.cur,nextId}))}catch(e){} }
+// level cũ chưa có lưới: lấy theo đĩa (số ô lẻ lọt trong đường kính)
+function fixTable(L){const t=L.table;if(!(t.gw>0)){const n=Math.max(1,Math.floor(t.dia/t.u));t.gw=t.gd=n%2?n:n-1}if(t.back==null)t.back=0;return L}
+// cỡ map lấy từ 1000 màn Smash Fest: ô gốc 1 m, bàn chữ nhật ôm đúng công trình (rộng trung vị 8, sâu 4, cao 9; lớn nhất 11 × 10, cao 13)
+const SIZE_PRESETS={cur:{u:.6272,gw:13,gd:13,back:0,dia:8.568},s:{u:1,gw:7,gd:3,back:0},m:{u:1,gw:9,gd:5,back:0},l:{u:1,gw:9,gd:7,back:2},xl:{u:1,gw:11,gd:7,back:5}};
+const discFor=t=>Math.ceil((Math.hypot(t.gw,t.gd)*t.u+0.2)*20)/20;
+// mép lưới theo ô (tâm ô là số nguyên; lưới chẵn lệch nửa ô sang trái/gần camera)
+function gridEdges(t){const x0=-Math.floor(t.gw/2)-.5,z0=-Math.floor(t.gd/2)-.5;return [x0,x0+t.gw,z0,z0+t.gd]}
+function inGrid(L,a){const [x0,x1,z0,z1]=gridEdges(L.table);return a[0]>=x0-1e-4&&a[1]<=x1+1e-4&&a[4]>=z0-1e-4&&a[5]<=z1+1e-4}
+function save(){ try{localStorage.setItem(KEY,JSON.stringify({levels:state.levels,cur:state.cur,nextId,samples:SAMPLES_VER}))}catch(e){} }
+function addSamples(){let first=null;for(const s of SAMPLES){const l=fixTable(JSON.parse(JSON.stringify(s)));l.id='L'+Date.now()+Math.floor(Math.random()*1e6);for(const b of l.blocks)b.id=uid();for(const b of l.bots)b.id=uid();state.levels.push(l);if(!first)first=l}return first}
 function load(){
- try{const s=JSON.parse(localStorage.getItem(KEY)||'null'); if(s&&s.levels&&s.levels.length){state.levels=s.levels;state.cur=s.cur;nextId=s.nextId||1; if(!lv())state.cur=state.levels[0].id; return}}catch(e){}
- const l=newLevel('Level 1'); templateTower(l); state.levels=[l]; state.cur=l.id;
+ try{const s=JSON.parse(localStorage.getItem(KEY)||'null'); if(s&&s.levels&&s.levels.length){state.levels=s.levels.map(fixTable);state.cur=s.cur;nextId=s.nextId||1; if(!(s.samples>=SAMPLES_VER)){const f=addSamples();state.cur=f.id} if(!lv())state.cur=state.levels[0].id; return}}catch(e){}
+ state.levels=[]; state.cur=addSamples().id;
 }
 function uid(){return nextId++}
 function toast(t){const e=document.getElementById('toast');e.textContent=t;e.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('show'),1800)}
@@ -345,6 +362,7 @@ function validate(){
   const a=boxes.get(b.id); maxTop=Math.max(maxTop,a[3]);
   const corners=[[a[0],a[4]],[a[1],a[4]],[a[0],a[5]],[a[1],a[5]]]; const rad=Math.max(...corners.map(c=>Math.hypot(c[0],c[1]))); maxRad=Math.max(maxRad,rad);
   if(Math.hypot(b.x,b.z)>R&&b.y===0){res.push({lv:'err',msg:`Khối ${MAT[b.t].name} đặt ngoài mép bàn`,ids:[b.id]});continue}
+  if(!inGrid(L,a))res.push({lv:'warn',msg:`${MAT[b.t].name} tại (${b.x}, ${b.y}, ${b.z}) nằm ngoài lưới ${L.table.gw}×${L.table.gd}`,ids:[b.id]});
   // nâng đỡ
   const sup=[]; if(b.y>0)for(const o of bl){if(o.id===b.id)continue;const c=boxes.get(o.id);if(Math.abs(c[3]-a[2])<EPS&&overlapXZ(a,c))sup.push(o)}
   if(b.y>0&&!sup.length){res.push({lv:'err',msg:`${MAT[b.t].name} lơ lửng tại tầng ${b.y} (${b.x}, ${b.z}): không có gì đỡ bên dưới`,ids:[b.id]});continue}
@@ -372,7 +390,7 @@ function validate(){
   if(MAT[b.t].ice&&horiz&&sup.some(o=>MAT[o.t].ice&&o.o!=='V'))res.push({lv:'warn',msg:`Dầm băng đặt trên dầm băng tại (${b.x}, ${b.y}, ${b.z}): băng ma sát 0,05 sẽ trượt khi bàn quay`,ids:[b.id]});
   if(MAT[b.t].jar&&b.n>3)res.push({lv:'err',msg:'Hũ cao tối đa 3 ô',ids:[b.id]});
  }
- if(maxTop>11)res.push({lv:'warn',msg:`Công trình cao ${maxTop} ô, vượt 11 ô (chạm vùng HUD)`,ids:[]});
+ {const hm=maxTop*L.table.u; if(hm>12)res.push({lv:'warn',msg:`Công trình cao ${hm.toFixed(1)} m (${maxTop} tầng), cao hơn gần hết màn gốc (tối đa 13 m): xem Góc game có chạm HUD không`,ids:[]});}
  // bot
  for(const bt of L.bots){
   const inside=bl.find(o=>{const a=boxes.get(o.id);return bt.x>a[0]&&bt.x<a[1]&&bt.z>a[4]&&bt.z<a[5]&&bt.y+.5>a[2]&&bt.y+.5<a[3]});
@@ -687,8 +705,8 @@ function refreshInspector(){
 }
 function refreshMeta(){
  const L=lv(); lvName.value=L.name; $('mAmmo').value=L.ammo;$('mRevive').value=L.reviveAmmo;$('mCoin').value=L.coin;$('mDiff').value=L.diff;$('mBotLimit').value=L.botLimit;
- $('tDia').value=L.table.dia;$('tU').value=L.table.u;$('tRot').value=L.table.rot;
- const R=L.table.dia/2/L.table.u; $('tInfo').textContent=`Bàn rộng ${(R*2).toFixed(1)} ô, bán kính ${R.toFixed(1)} ô. Mặc định theo gói B: đĩa 8,57 m, ô 0,627 m, xoay 12°/s.`;
+ fixTable(L);$('tDia').value=L.table.dia;$('tU').value=L.table.u;$('tRot').value=L.table.rot;$('tGW').value=L.table.gw;$('tGD').value=L.table.gd;$('tBack').value=L.table.back;
+ const R=L.table.dia/2/L.table.u, t=L.table; $('tInfo').textContent=`Lưới ${t.gw}×${t.gd} ô = ${(t.gw*t.u).toFixed(2)}×${(t.gd*t.u).toFixed(2)} m. Đĩa rộng ${(R*2).toFixed(1)} ô. blockScale ${(t.u/.7).toFixed(3)} (ô 0,7 m = 1). Game gốc: ô 1 m, lưới trung vị 8×4, cao 9 tầng; to nhất 11×10, cao 13. Gói B: đĩa 8,57 m, ô 0,627 m.`;
  lvSel.innerHTML=state.levels.map(l=>`<option value="${l.id}" ${l.id===state.cur?'selected':''}>${esc(l.name)} (${l.blocks.length} khối, ${l.bots.length} bot)</option>`).join('');
 }
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -813,7 +831,10 @@ $('issues').onclick=e=>{const d=e.target.closest('.iss');if(!d)return;const r=va
 const bind=(id,fn)=>$(id).addEventListener('change',e=>{fn(e.target);refreshAll()});
 bind('mAmmo',t=>lv().ammo=Math.max(1,+t.value||1));bind('mRevive',t=>lv().reviveAmmo=Math.max(0,+t.value||0));bind('mCoin',t=>lv().coin=Math.max(0,+t.value||0));
 bind('mDiff',t=>lv().diff=t.value);bind('mBotLimit',t=>lv().botLimit=Math.max(0,+t.value||0));
-bind('tDia',t=>lv().table.dia=Math.max(3,+t.value||8.568));bind('tU',t=>lv().table.u=Math.max(.2,+t.value||.6272));bind('tRot',t=>lv().table.rot=+t.value||0);
+bind('tDia',t=>lv().table.dia=Math.max(3,+t.value||8.568));
+bind('tGW',t=>lv().table.gw=Math.max(1,Math.round(+t.value)||13));bind('tGD',t=>lv().table.gd=Math.max(1,Math.round(+t.value)||13));bind('tBack',t=>lv().table.back=+t.value||0);
+$('tFitDisc').onclick=()=>{const t=lv().table;t.dia=discFor(t);refreshAll();toast('Đĩa '+t.dia+' m')};
+$('tPreset').onchange=e=>{const p=SIZE_PRESETS[e.target.value];e.target.value='';if(!p)return;const t=lv().table;Object.assign(t,p);if(!p.dia)t.dia=discFor(t);refreshAll();$('bFit').click();toast(`Lưới ${t.gw}×${t.gd}, ô ${t.u} m, đĩa ${t.dia} m`)};bind('tU',t=>lv().table.u=Math.max(.2,+t.value||.6272));bind('tRot',t=>lv().table.rot=+t.value||0);
 lvName.addEventListener('change',()=>{lv().name=lvName.value||'Level';refreshAll()});
 lvSel.onchange=()=>{state.cur=lvSel.value;undoStack.length=redoStack.length=0;view.selected.clear();updUndo();refreshAll();$('bFit').click()};
 $('bNew').onclick=()=>{const l=newLevel('Level '+(state.levels.length+1));state.levels.push(l);state.cur=l.id;undoStack.length=0;redoStack.length=0;updUndo();refreshAll();$('bFit').click()};
@@ -829,7 +850,7 @@ $('dCopy').onclick=async()=>{const t=$('dText');t.select();try{await navigator.c
 $('dSave').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([$('dText').value],{type:'text/plain'}));a.download=$('dSave').dataset.f;a.click()};
 $('dApply').onclick=()=>{
  try{const o=JSON.parse($('dText').value);const arr=o.levels||[o];let n=0;
-  for(const l of arr){if(!l.blocks||!l.bots||!l.table)continue;l.id='L'+Date.now()+Math.floor(Math.random()*999);for(const b of l.blocks)b.id=uid();for(const b of l.bots)b.id=uid();state.levels.push(l);state.cur=l.id;n++}
+  for(const l of arr){if(!l.blocks||!l.bots||!l.table)continue;fixTable(l);l.id='L'+Date.now()+Math.floor(Math.random()*999);for(const b of l.blocks)b.id=uid();for(const b of l.bots)b.id=uid();state.levels.push(l);state.cur=l.id;n++}
   if(!n)throw new Error('không có level hợp lệ');dlg.close();refreshAll();$('bFit').click();toast('Đã nhập '+n+' level')}
  catch(e){alert('JSON không hợp lệ: '+e.message)}
 };
@@ -842,7 +863,7 @@ $('bCs').onclick=()=>{
  const L=lv(); let name=slug(L.name).replace(/(^|_)(\w)/g,(m,a,b)=>b.toUpperCase()); if(!/^Level/.test(name))name='Level'+name;
  const sorted=L.blocks.slice().sort((a,b)=>a.y-b.y||a.z-b.z||a.x-b.x);
  let s=`// Sinh bởi tool xếp level "${L.name}". Dán vào DemolishTurntablePackGenerator, dùng với GridBuilder g.\n`;
- s+=`// Bàn: đường kính ${L.table.dia} m, 1 ô = ${L.table.u} m, xoay ${L.table.rot}°/s. Số lượt: ${L.ammo}, hồi sinh ${L.reviveAmmo}, coin ${L.coin}, độ khó ${L.diff}.\n`;
+ s+=`// Bàn: đường kính ${L.table.dia} m, 1 ô = ${L.table.u} m (blockScale ${(L.table.u/.7).toFixed(3)}), lưới ${L.table.gw}×${L.table.gd} ô, lùi bàn ${L.table.back} m, xoay ${L.table.rot}°/s. Số lượt: ${L.ammo}, hồi sinh ${L.reviveAmmo}, coin ${L.coin}, độ khó ${L.diff}.\n`;
  s+=`private static void ${name}(GridBuilder g)\n{\n`;
  if(L.botLimit>0)s+=`    g.BotLimit = ${L.botLimit};\n`;
  let ly=null;
@@ -882,6 +903,7 @@ function templateRoom(L){
  bot(-1.5,0,-1.5,180);bot(1.5,0,1.5,180);bot(0,4,0,180);bot(-3,4,3,200);
  L.ammo=10;L.name='Phòng 6 cột';
 }
+$('bSamples').onclick=()=>{const f=addSamples();state.cur=f.id;undoStack.length=redoStack.length=0;updUndo();refreshAll();$('bFit').click();toast('Đã thêm 8 màn mẫu B01–B08')};
 $('bTpl').onclick=()=>{
  const l=newLevel('Mẫu');const pick=prompt('Chọn mẫu: 1 = Tháp khung, 2 = Phòng 6 cột, 3 = Bàn trống','1');if(!pick)return;
  if(pick==='1')templateTower(l);else if(pick==='2')templateRoom(l);else l.name='Bàn trống';
@@ -957,5 +979,6 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change',redraw);
 refreshAll(); setTimeout(()=>$('bFit').click(),50);
 window.__sf={state,view,validate,bb};
 </script>
+<script type="module" src="tool3d.js"></script>
 </body>
 </html>

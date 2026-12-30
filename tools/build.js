@@ -395,7 +395,7 @@ ${groupsHtml}
 // ---------- Tool xếp level ----------
 {
   const nav = '<nav class="top"><a class="brand" href="index.html">Smash Fest! bóc tách</a>' + PAGES.map(([f, t]) => '<a class="l" href="' + f + '"' + (f === 'tool.html' ? ' aria-current="page"' : '') + '>' + t + '</a>').join('') + '</nav>';
-  const t = fs.readFileSync(path.join(__dirname, 'tool.template.html'), 'utf8').replace('{{NAV}}', nav);
+  const t = fs.readFileSync(path.join(__dirname, 'tool.template.html'), 'utf8').replace('{{NAV}}', nav).replace('{{SAMPLES}}', () => fs.readFileSync(path.join(__dirname, 'samples-b.json'), 'utf8'));
   write('tool.html', t);
 }
 fs.writeFileSync(path.join(OUT, '.nojekyll'), '');
